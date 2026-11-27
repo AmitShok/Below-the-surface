@@ -76,8 +76,10 @@ func _ready() -> void:
 	_time = randf() * 3.0
 
 
-func _toss() -> void:
-	var land := global_position + Vector2(randf_range(-14, 14), randf_range(-6, 10))
+func _toss(land := Vector2.INF) -> void:
+	if land == Vector2.INF:
+		land = global_position + Vector2(randf_range(-14, 14), randf_range(-6, 10))
+
 	var tween := create_tween()
 	tween.tween_property(self, "global_position", land, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	var hop := _sprite.create_tween()

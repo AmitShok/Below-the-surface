@@ -7,7 +7,6 @@ extends CanvasLayer
 ## banner, item banners, synergy popups and toasts.
 
 const HEART := preload("res://assets/ninja/ui/heart.png")
-const ARMOR := preload("res://assets/ninja/ui/armor.png")
 const COIN := preload("res://assets/ninja/items/Treasure/GoldCoin.png")
 const KEY := preload("res://assets/ninja/items/Treasure/GoldKey.png")
 const BOMB := preload("res://assets/ninja/items/Projectile/Bomb.png")
@@ -262,7 +261,7 @@ class PlayerPanel extends Control:
 				var frame: int = [0, 2, 4][fill]
 				draw_texture_rect_region(Hud.HEART, Rect2(pos, Vector2(16, 16)), Rect2(frame * 16, 0, 16, 16))
 			else:
-				draw_texture_rect_region(Hud.ARMOR, Rect2(pos, Vector2(16, 16)), Rect2(48, 0, 16, 16))
+				Hud.draw_shield(self, pos + Vector2(3, 2))
 		# Consumables.
 		var row := y + (26.0 if containers + state.armor <= 6 else 30.0)
 		_counter(font, Hud.COIN, state.coins, 0.0, row + 1)
@@ -296,3 +295,26 @@ class PlayerPanel extends Control:
 		draw_texture(icon, Vector2(_x(x, icon_w), y))
 		var text_w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 		Hud.outlined(self, font, Vector2(_x(x + icon_w + 2, text_w), y + 7), text, 8, Hud.TEXT)
+
+
+## A small steel shield (one armor piece), drawn pixel by pixel.
+static func draw_shield(canvas: CanvasItem, at: Vector2) -> void:
+	var rows := [
+		".kkkkkkkk.",
+		"kSSSSsssmk",
+		"kSwSSsssmk",
+		"kSSSSsssmk",
+		"kSSSSsssmk",
+		".kSSSssmk.",
+		".kSSSssmk.",
+		"..kSSsmk..",
+		"...kSmk...",
+		"....kk....",
+	]
+	var colors := { "k": Color("141b1b"), "S": Color("b8dce5"), "s": Color("79b8ce"), "m": Color("4a5270"), "w": Color("f2eaf1") }
+	for y in rows.size():
+		var row: String = rows[y]
+		for x in row.length():
+			var ch := row[x]
+			if colors.has(ch):
+				canvas.draw_rect(Rect2(at + Vector2(x, y + 1), Vector2.ONE), colors[ch])

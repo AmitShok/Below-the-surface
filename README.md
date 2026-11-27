@@ -22,7 +22,7 @@ Open the folder in the Godot Project Manager and press **Run** (F5). The main sc
 | Big map | hold M | |
 | Pause | Esc / P | Start |
 
-## What's in the first milestone
+## Features
 
 - **Procedural floors.** Isaac-style growth on a 9x9 grid. Every floor has a start room, combat rooms, a treasure room, a shop and a boss room, plus a hidden secret room you blow open with a bomb. A floor has 10 to 18 rooms and gets bigger as you go deeper. 18 combat layouts (rocks, stone blocks, pits, spikes, crates) are randomly mirrored.
 - **Room flow.** Doors lock until a room is cleared. Clearing a room charges active items and may drop a reward (coins, hearts, keys, bombs, ammo, armor, chests). The shop and later treasure rooms need a key. The camera frames one room at a time (zoom 3) and glides between rooms.
@@ -51,27 +51,59 @@ Open the folder in the Godot Project Manager and press **Run** (F5). The main sc
 - **Juice.** Screen shake with spring kick, hit-stop, hit flash, squash and stretch, dust, casings, muzzle flares, HDR glow, a CRT filter, damage numbers, an iris scene wipe and a low-health pulse.
 - **Options** (audio, video, crosshair), plus a pause screen listing every player's stats, items and synergies.
 
-## Built for co-op later
+## Co-op (couch and online, up to 4 players)
 
-Couch and online co-op are planned. The code is already shaped for them:
+Both modes follow the same rules:
 
-- Each player has a `PlayerState` (inventory) and a `PlayerInput` bound to a device (-1 = keyboard/mouse, 0+ = gamepad). Gameplay never reads `Input` directly.
-- **One shared floor.** Every room exists at once at its grid position, so players can split up and clear different rooms at the same time. A room cleared by anyone is cleared for everyone. Door state lives in shared `FloorMap.DoorInfo` objects.
-- **Shared enemies.** Each enemy has one HP pool, and all damage goes through `take_damage()`, so online play can make the host authoritative. Enemies only target players in their own room.
-- **Boss gate.** The boss door only opens when every living player is standing at it.
-- All randomness for floor layout comes from the run seed, and enemy bullets spawn through one function (`EnemyBullet.fire`).
+- **One shared floor.** Players can split up and explore or clear different rooms at the same time. A room cleared by anyone is cleared for everyone.
+- **Shared enemies.** Each enemy has one HP pool. If you deal 50% of its HP and your buddy deals the other 50%, it dies for both of you.
+- **The boss room is entered together.** The boss door stays shut until every living player is standing at it ("EVERYONE MUST BE HERE TO FACE THE BOSS").
+- **Downed players** come back with a heart when the floor's boss dies, and at the start of the next floor. The run ends when nobody is left standing.
+- Each player has their own hearts, items, guns, coins, keys and bombs. Rooms get a few extra enemies per extra player.
+
+**Couch co-op** (main menu, then COUCH CO-OP):
+
+- P1 plays on keyboard and mouse. Anyone pressing **A** or **Start** on a gamepad joins as the next player.
+- Browse heroes with left/right and ready up with A or Enter. When everyone is ready, the run starts.
+- While everyone is in the same room the screen frames that room. When players split up, the screen splits: side by side for 2 players, quadrants for 3–4, each pane following its player at zoom 2.
+- Gamepad players get an aim arrow. Gamepad 0 stops driving P1 once it belongs to P2.
+
+**Online co-op** (main menu, then ONLINE CO-OP):
+
+- One player hosts (UDP port **7777**) and the others join with the host's address. The lobby shows the host's LAN address.
+- On the same network that just works. Over the internet the host has to forward UDP port 7777 on their router.
+- Everyone picks a hero in the lobby, then the host presses START RUN. Online runs are not saved.
+- **How sync works:**
+  - **The host owns the shared world:** room fights, enemy AI and HP, enemy bullets, pickups, item stands, chests, rerolls and floor flow.
+  - **Your own machine owns your hero:** movement, aiming and bullets are simulated locally and mirrored to the others, so controls feel instant. Your hits on an enemy are sent to the host, which owns the HP.
+  - Every machine builds the same floor from the run seed. Item rolls online only exclude what has already appeared on the floor, so all machines roll the same things.
+  - Code: `scripts/autoload/net.gd`, plus the `net_*` and `rq_*` handlers in `scripts/world/game.gd`.
+
+## Menus and feel
+
+- **Font:** the game uses the Ninja Adventure 8x8 bitmap font, turned into a proportional, integer-scaled pixel font (`art_src/tools/build_font.gd`) with crisp 1px outlines.
+- **Title screen:** sits on a live dungeon room with flickering torches, wandering monsters, heroes dashing past, drifting dust, fog and mouse parallax. The title letters wave and shimmer.
+- **Menu style:** all menus use the Ninja Adventure wood UI theme at the game's pixel density.
+- **Hero cards:** each shows the hero turning on a glowing plinth, hearts and armor shields, speed/damage/luck pips and the starting gun. When ready, the card gets a gold frame and the hero does a victory hop.
+- **Player animation:**
+  - Spring-based squash and stretch.
+  - A walk cycle driven by distance travelled, so feet never slide.
+  - Facing hysteresis, so aiming near a diagonal doesn't flicker.
+  - A lean into movement.
+  - A dodge roll that hops in an arc with a tilt, afterimages and a squashy landing.
+  - An arms-up pose when picking up items.
 
 ## Project layout
 
 ```
-scripts/autoload/  Events (shake/hit-stop bus), Settings, Controls, Sound, SceneFader, Run (run state + save)
+scripts/autoload/  Events (shake/hit-stop bus), Settings, Controls, Sound, SceneFader, Run (run state + save), Net (online co-op)
 scripts/data/      Stats, ItemDB, GunDB, SynergyDB, EnemyDB, CharacterDB, FloorThemes, RoomLayouts, PlayerState
-scripts/world/     Game (floor controller), FloorMap (generation), Room, Door, Obstacle, Pickup, Pedestal, Chest, Trapdoor, GameCamera
+scripts/world/     Game (floor controller + net handlers), FloorMap (generation), Room, Door, Obstacle, Pickup, Pedestal, Chest, Trapdoor, GameCamera, PlayerView (split-screen)
 scripts/actors/    Player, PlayerInput, Gun, Projectile, EnemyBullet, Enemy, Boss, Bomb, Explosion, Hazard, Orbital, Familiar, ActiveItems
 scripts/fx/        Fx spawners, DamageNumber, ChainLightning, SpriteSheetUtil
-scripts/ui/        HUD, Minimap, MainMenu (+ hero select), PauseMenu, EndScreen, OptionsMenu, Reticle, CRT
-art_src/           Aseprite sources + batch Lua builders (build_guns.lua, build_props.lua, ninja_lib.lua)
-tests/             Headless tests + screenshot harness
+scripts/ui/        HUD, Minimap, MainMenu (title, hero select, couch + online lobbies), HeroCard, Wood (UI kit), PauseMenu, EndScreen, OptionsMenu, Reticle, CRT
+art_src/           Aseprite sources + builders (build_guns.lua, build_props.lua, ninja_lib.lua, build_font.gd)
+tests/             Headless tests, two-process online test, screenshot harness
 ```
 
 Several systems were carried over from Slime-Out: the event bus, settings, the sound director, the scene fader, the camera shake, the CRT and iris shaders, the options menu, the reticle and damage numbers.
@@ -82,10 +114,32 @@ Several systems were carried over from Slime-Out: the event bus, settings, the s
 & "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --headless --path . res://tests/check_scripts.tscn   # every script compiles
 & "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --headless --path . res://tests/test_data.tscn       # data, layouts, 800 generated floors, saves
 & "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --headless --path . res://tests/smoke_run.tscn       # a bot plays all 4 floors to victory
+& "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --headless --path . res://tests/couch_test.tscn      # 2 local players: split-screen, shared rooms, boss gate
 & "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --path . res://tests/shot.tscn -- scenario=combat floor=3 out=C:/tmp/shot.png
 ```
 
-Screenshot scenarios: `start`, `combat`, `boss`, `shop`, `treasure`, `menu` and `select`. Optional parameters are `floor=`, `hero=`, `items=a,b`, `guns=a,b`, `wait=` and `fire=`.
+**Online test**: two real processes over ENet. Start the host in one terminal, then the client in another:
+
+```powershell
+& "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --headless --path . res://tests/net_test.tscn -- role=host port=7791
+```
+
+```powershell
+& "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --headless --path . res://tests/net_test.tscn -- role=client port=7791
+```
+
+Both should print `NET RESULT ...: PASS` and the same `FLOOR SIG`. The test checks:
+
+- The lobby and run start.
+- Identical floors on both machines.
+- Mirrored movement.
+- Replicated fights.
+- The client's hits killing the host's enemies (shared HP).
+- Room clears on both machines.
+- Host-owned pickups granted to the client.
+- The boss gate, and descending to floor 2 together.
+
+Screenshot scenarios: `menu`, `select`, `couch`, `online`, `start`, `combat`, `boss`, `shop`, `treasure` and `split` (2 couch players in different rooms). Optional parameters are `floor=`, `hero=`, `players=`, `items=a,b`, `guns=a,b`, `wait=` and `fire=`.
 
 ## Rebuilding art
 
@@ -99,6 +153,6 @@ Then run `godot --headless --path . --import`.
 
 ## Credits and licences
 
-- **Ninja Adventure Asset Pack** by Pixel-boy and AAA (CC0): characters, monsters, bosses, tilesets, items, FX, UI, font, music and sound effects. See `assets/ninja/LICENSE.txt`.
+- **Ninja Adventure Asset Pack** by Pixel-boy and AAA (CC0): characters, monsters, bosses, tilesets, items, FX, wood UI theme, input icons, 8x8 font, music and sound effects. See `assets/ninja/LICENSE.txt`.
 - **Floor 38 original art and audio** (made in Aseprite and Godot for Slime-Out and Below the Surface): guns, bullets, doors, pickups, muzzle flash, sparks, casings, reticle and the weapon foley in `assets/audio/sfx`.
 - Only CC0 or self-made assets are used.

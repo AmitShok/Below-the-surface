@@ -242,9 +242,9 @@ func _build_start() -> void:
 	if floor_number != 1:
 		return
 	var lines := [
-		"WASD move     MOUSE aim + shoot",
-		"SPACE / RMB roll     E bomb     Q active",
-		"R reload     TAB / WHEEL swap gun     M map",
+		"WASD MOVE    MOUSE AIM + SHOOT",
+		"SPACE ROLL    E BOMB    Q ITEM",
+		"R RELOAD    TAB SWAP GUN    M MAP",
 	]
 	for i in lines.size():
 		var label := Label.new()
@@ -254,8 +254,8 @@ func _build_start() -> void:
 		label.add_theme_constant_override(&"shadow_offset_x", 1)
 		label.add_theme_constant_override(&"shadow_offset_y", 1)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.size = Vector2(300, 10)
-		label.position = Vector2(Geo.ROOM_W * 0.5 - 150, 130 + i * 12)
+		label.size = Vector2(Geo.COLS * Geo.TILE, 10)
+		label.position = Vector2(Geo.WALL, 128 + i * 12)
 		label.z_index = -15
 		add_child(label)
 
@@ -583,12 +583,14 @@ func drop_pickup(kind: String, world: Vector2) -> void:
 	if not Net.is_authority():
 		return
 	var node_name: String = game.call(&"net_name", "pk")
-	var pickup := _make_pickup(kind, to_local(world), node_name, true)
-	pickup.position = pickup.position.clamp(Vector2(24, 26), Geo.ROOM_SIZE - Vector2(24, 18))
-	Net.broadcast(&"net_spawn_pickup", [cell, kind, node_name, to_local(world)])
+	# The host picks where it lands so every machine shows it in one place.
+	var start := to_local(world).clamp(Vector2(24, 26), Geo.ROOM_SIZE - Vector2(24, 18))
+	var land := (start + Vector2(randf_range(-14, 14), randf_range(-6, 10))).clamp(Vector2(24, 26), Geo.ROOM_SIZE - Vector2(24, 18))
+	_make_pickup(kind, start, node_name, true, land)
+	Net.broadcast(&"net_spawn_pickup", [cell, kind, node_name, start, land])
 
 
-func _make_pickup(kind: String, local: Vector2, node_name: String, toss: bool) -> Pickup:
+func _make_pickup(kind: String, local: Vector2, node_name: String, toss: bool, land := Vector2.INF) -> Pickup:
 	var pickup := Pickup.new()
 	pickup.kind = kind
 	pickup.name = node_name
@@ -596,14 +598,13 @@ func _make_pickup(kind: String, local: Vector2, node_name: String, toss: bool) -
 	add_child(pickup)
 	pickup.position = local
 	if toss:
-		pickup.call(&"_toss")
+		pickup.call(&"_toss", global_position + land if land != Vector2.INF else Vector2.INF)
 	return pickup
 
 
 ## Client side of net_spawn_pickup.
-func spawn_pickup_local(kind: String, node_name: String, local: Vector2) -> void:
-	var pickup := _make_pickup(kind, local, node_name, true)
-	pickup.position = pickup.position.clamp(Vector2(24, 26), Geo.ROOM_SIZE - Vector2(24, 18))
+func spawn_pickup_local(kind: String, node_name: String, start: Vector2, land: Vector2) -> void:
+	_make_pickup(kind, start, node_name, true, land)
 
 
 ## A walkable point (room space). With `near` set, between min/max distance.

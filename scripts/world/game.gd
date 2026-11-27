@@ -554,10 +554,10 @@ func net_visited(cell: Vector2i) -> void:
 		room.mark_visited()
 
 
-func net_spawn_pickup(cell: Vector2i, kind: String, node_name: String, local: Vector2) -> void:
+func net_spawn_pickup(cell: Vector2i, kind: String, node_name: String, start: Vector2, land: Vector2) -> void:
 	var room := room_node(cell)
 	if room and room.get_node_or_null(NodePath(node_name)) == null:
-		room.spawn_pickup_local(kind, node_name, local)
+		room.spawn_pickup_local(kind, node_name, start, land)
 
 
 func net_remove_pickup(cell: Vector2i, node_name: String, collected := false) -> void:

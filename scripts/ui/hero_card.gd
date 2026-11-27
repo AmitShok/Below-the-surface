@@ -235,7 +235,7 @@ func _draw_stats() -> void:
 		_stats.draw_texture(HEART, Vector2(x, 0))
 		x += 13
 	for i in int(def.armor):
-		_draw_shield(Vector2(x + 1, 0))
+		Hud.draw_shield(_stats, Vector2(x + 1, 0))
 		x += 12
 	var font := get_theme_default_font()
 	var rows := [["SPD", _pips_speed(def)], ["DMG", _pips_damage(def)], ["LCK", _pips_luck(def)]]
@@ -264,24 +264,3 @@ static func _pips_luck(def: Dictionary) -> int:
 	return clampi(1 + roundi(Stats.compute(Stats.Stat.LUCK, def.mods) * 2.0), 1, 5)
 
 
-## A small steel shield (armor piece), drawn pixel by pixel.
-func _draw_shield(at: Vector2) -> void:
-	var rows := [
-		".kkkkkkkk.",
-		"kSSSSsssmk",
-		"kSwSSsssmk",
-		"kSSSSsssmk",
-		"kSSSSsssmk",
-		".kSSSssmk.",
-		".kSSSssmk.",
-		"..kSSsmk..",
-		"...kSmk...",
-		"....kk....",
-	]
-	var colors := { "k": Color("141b1b"), "S": Color("b8dce5"), "s": Color("79b8ce"), "m": Color("4a5270"), "w": Color("f2eaf1") }
-	for y in rows.size():
-		var row: String = rows[y]
-		for x in row.length():
-			var ch := row[x]
-			if colors.has(ch):
-				_stats.draw_rect(Rect2(at + Vector2(x, y + 1), Vector2.ONE), colors[ch])
