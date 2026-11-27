@@ -1,0 +1,220 @@
+class_name Gun
+extends Node2D
+## The gun a player holds. Reads the equipped gun from the player's
+## PlayerState and layers the player's stats on top every shot, so items
+## and synergies apply instantly. Fires Projectiles; juice is the
+## Vlambeer recipe (flare, kick, shell, camera nudge, shake).
+
+signal fired
+signal reload_started(duration: float)
+signal reloaded
+
+const MULTISHOT_FAN := 0.16  # radians between extra shots
+const RECOIL := 2.0
+const HOLD_DISTANCE := 5.0
+
+var player: Node2D
+var state: PlayerState
+var aim_angle := 0.0
+
+var _cooldown := 0.0
+var _reload_left := 0.0
+var _reload_total := 0.0
+var _gun_id: StringName
+var _sprite := Sprite2D.new()
+var _holder := Node2D.new()
+var _muzzle := Vector2.ZERO
+var _kick_tween: Tween
+var _trigger_was_down := false
+
+
+func _ready() -> void:
+	add_child(_holder)
+	_holder.add_child(_sprite)
+	_sprite.z_index = 1
+
+
+func setup(owner_player: Node2D, player_state: PlayerState) -> void:
+	player = owner_player
+	state = player_state
+	state.changed.connect(_sync)
+	_sync()
+
+
+func _sync() -> void:
+	var gun := state.current_gun()
+	if gun.is_empty():
+		return
+	if gun.id != _gun_id:
+		_gun_id = gun.id
+		_reload_left = 0.0
+		var data := GunDB.get_gun(_gun_id)
+		_sprite.texture = GunDB.icon(_gun_id)
+		_sprite.centered = false
+		var grip := Vector2(data.grip[0], data.grip[1])
+		_sprite.offset = -grip
+		_muzzle = Vector2(data.muzzle[0], data.muzzle[1]) - grip
+		_holder.position = Vector2(HOLD_DISTANCE, 0)
+		# Pop the new gun in.
+		_holder.scale = Vector2(0.4, 1.4)
+		create_tween().tween_property(_holder, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func data() -> Dictionary:
+	return state.gun_data(_gun_id)
+
+
+func magazine_size() -> int:
+	return maxi(1, roundi(float(data().mag) * state.stat(Stats.Stat.MAG_SIZE)))
+
+
+func is_reloading() -> bool:
+	return _reload_left > 0.0
+
+
+func reload_progress() -> float:
+	return 1.0 - _reload_left / _reload_total if is_reloading() else 1.0
+
+
+## Points the gun; flips instead of rotating upside down.
+func aim(direction: Vector2) -> void:
+	aim_angle = direction.angle()
+	rotation = aim_angle
+	scale.y = -1.0 if direction.x < 0.0 else 1.0
+	# Guns pointing up sit behind the body.
+	z_index = -1 if direction.y < -0.5 else 1
+
+
+func muzzle_position() -> Vector2:
+	return _holder.global_transform * _muzzle
+
+
+func tick(delta: float, trigger_down: bool, reload_pressed: bool) -> void:
+	_cooldown = maxf(0.0, _cooldown - delta)
+	var gun := state.current_gun()
+	if gun.is_empty():
+		return
+	if is_reloading():
+		_reload_left -= delta * 1.0
+		if _reload_left <= 0.0:
+			_finish_reload(gun)
+		_trigger_was_down = trigger_down
+		return
+	if reload_pressed and gun.mag < magazine_size() and _has_reserve(gun):
+		_start_reload(gun)
+		return
+	var d := data()
+	var wants := trigger_down
+	_trigger_was_down = trigger_down
+	if not wants or _cooldown > 0.0:
+		return
+	if gun.mag <= 0:
+		if _has_reserve(gun):
+			_start_reload(gun)
+		else:
+			Sound.play(&"empty_click", global_position)
+			_cooldown = 0.3
+		return
+	_fire(gun, d)
+
+
+func _has_reserve(gun: Dictionary) -> bool:
+	return int(GunDB.get_gun(gun.id).ammo) == 0 or int(gun.ammo) > 0
+
+
+func _fire(gun: Dictionary, d: Dictionary) -> void:
+	var count := int(d.get("count", 1)) + state.stat_int(Stats.Stat.EXTRA_SHOTS)
+	var spread := deg_to_rad(float(d.spread) * state.stat(Stats.Stat.SPREAD))
+	var is_ring := float(d.spread) >= 359.0
+	var origin := muzzle_position()
+	var speed := float(d.speed) * state.stat(Stats.Stat.SHOT_SPEED)
+	var damage := float(d.damage) * state.stat(Stats.Stat.DAMAGE)
+	var crit_chance := state.stat(Stats.Stat.CRIT_CHANCE)
+	var parent := get_tree().get_first_node_in_group(&"bullet_layer")
+	for i in count:
+		var angle: float
+		if is_ring:
+			angle = aim_angle + TAU * i / count
+		elif int(d.get("count", 1)) > 1:
+			angle = aim_angle + randf_range(-0.5, 0.5) * spread
+		else:
+			angle = aim_angle + (i - (count - 1) * 0.5) * MULTISHOT_FAN + randf_range(-0.5, 0.5) * spread
+		var crit := randf() < crit_chance
+		var bullet := Projectile.new()
+		bullet.shooter = player
+		bullet.damage = damage * (Stats.CRIT_MULTIPLIER if crit else 1.0)
+		bullet.is_crit = crit
+		bullet.pierce = int(d.get("pierce", 0)) + state.stat_int(Stats.Stat.PIERCE)
+		bullet.bounce = int(d.get("bounce", 0)) + state.stat_int(Stats.Stat.BOUNCE)
+		bullet.homing = float(d.get("homing", 0.0)) + state.stat(Stats.Stat.HOMING)
+		bullet.burn = float(d.get("burn", 0.0)) + state.stat(Stats.Stat.BURN)
+		bullet.freeze = state.stat(Stats.Stat.FREEZE)
+		bullet.chain = int(d.get("chain", 0)) + state.stat_int(Stats.Stat.CHAIN)
+		bullet.explode = float(d.get("explode", 0.0)) + state.stat(Stats.Stat.EXPLOSIVE)
+		bullet.explosion_scale = 1.0
+		bullet.split = int(d.get("split", 0)) + state.stat_int(Stats.Stat.SPLIT)
+		bullet.knockback = 60.0 * float(d.get("knock", 1.0)) * state.stat(Stats.Stat.KNOCKBACK)
+		bullet.range_left = float(d.range) * state.stat(Stats.Stat.RANGE)
+		bullet.size = state.stat(Stats.Stat.SHOT_SIZE)
+		bullet.bullet_style = d.bullet
+		bullet.velocity = Vector2.from_angle(angle) * speed * randf_range(0.95, 1.05)
+		parent.add_child(bullet)
+		bullet.global_position = origin
+	gun.mag -= 1
+	_cooldown = 1.0 / maxf(0.5, float(d.rate) * state.stat(Stats.Stat.FIRE_RATE))
+	_kick()
+	var shake := float(d.get("shake", 0.04))
+	Sound.play(d.sound, origin)
+	Events.screen_shake.emit(shake)
+	Events.camera_kick.emit(-Vector2.from_angle(aim_angle) * (1.0 + shake * 14.0))
+	Fx.muzzle_flare(origin, aim_angle)
+	if d.bullet in ["round", "pellet"]:
+		Fx.casing(_holder.global_position, aim_angle, scale.y < 0.0)
+	fired.emit()
+	state.changed.emit()
+	if gun.mag <= 0 and _has_reserve(gun):
+		_start_reload(gun)
+
+
+func _kick() -> void:
+	if _kick_tween:
+		_kick_tween.kill()
+	_holder.position = Vector2(HOLD_DISTANCE - RECOIL, 0)
+	_holder.rotation = -0.25
+	_kick_tween = create_tween().set_parallel()
+	_kick_tween.tween_property(_holder, "position", Vector2(HOLD_DISTANCE, 0), 0.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_kick_tween.tween_property(_holder, "rotation", 0.0, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+func _start_reload(gun: Dictionary) -> void:
+	var d := data()
+	_reload_total = maxf(0.15, float(d.reload) / state.stat(Stats.Stat.RELOAD_SPEED))
+	_reload_left = _reload_total
+	Sound.play(&"reload_out", global_position)
+	reload_started.emit(_reload_total)
+	# Spin the gun once while reloading (Gungeon style).
+	var tween := create_tween()
+	tween.tween_property(_holder, "rotation", -TAU, _reload_total * 0.8).from(0.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_callback(func() -> void: _holder.rotation = 0.0)
+
+
+func _finish_reload(gun: Dictionary) -> void:
+	_reload_left = 0.0
+	var size := magazine_size()
+	var reserve := int(GunDB.get_gun(gun.id).ammo)
+	if reserve == 0:
+		gun.mag = size
+	else:
+		var need := size - int(gun.mag)
+		var take := mini(need, int(gun.ammo))
+		gun.mag += take
+		gun.ammo -= take
+	Sound.play(&"reload_in", global_position)
+	reloaded.emit()
+	state.changed.emit()
+
+
+## Cancels any reload (gun swaps).
+func cancel_reload() -> void:
+	_reload_left = 0.0
+	_holder.rotation = 0.0

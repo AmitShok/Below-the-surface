@@ -1,0 +1,176 @@
+class_name Pedestal
+extends Area2D
+## An item, gun or shop good floating over a stone stand. Touch to take it
+## (shops charge coins). Items show the Isaac-style name banner; actives
+## swap with the one you hold (the old one is left on the stand).
+
+const DUNGEON := preload("res://assets/ninja/tiles/dungeon.png")
+const STAND := Vector2i(2, 3)
+
+## "item" | "gun" | "pickup" (shop consumables: heart, key, bomb, ammo, armor)
+var content_type := "item"
+var content_id: StringName
+var price := 0
+var room: Node2D
+var show_stand := true
+
+var _icon := Sprite2D.new()
+var _glow := Sprite2D.new()
+var _price_label: Label
+var _time := 0.0
+var _cooldown := 0.6
+var _empty := false
+
+
+func set_content(type: String, id: StringName) -> void:
+	content_type = type
+	content_id = id
+	_empty = id.is_empty()
+	if is_inside_tree():
+		_refresh()
+
+
+func _ready() -> void:
+	add_to_group(&"pedestals")
+	collision_layer = 128
+	collision_mask = 2
+	monitorable = false
+	if show_stand:
+		var stand := Sprite2D.new()
+		var atlas := AtlasTexture.new()
+		atlas.atlas = DUNGEON
+		atlas.region = Rect2(Vector2(STAND * 16), Vector2(16, 16))
+		stand.texture = atlas
+		stand.offset = Vector2(0, -8)
+		add_child(stand)
+		# The stand is solid so you can't walk through it.
+		var body := StaticBody2D.new()
+		body.collision_layer = 32
+		var block := CollisionShape2D.new()
+		var rect := RectangleShape2D.new()
+		rect.size = Vector2(12, 6)
+		block.shape = rect
+		block.position = Vector2(0, -3)
+		body.add_child(block)
+		add_child(body)
+	_glow.texture = preload("res://assets/art/spark.png")
+	_glow.region_enabled = true
+	_glow.region_rect = Rect2(0, 0, 7, 7)
+	_glow.scale = Vector2(3, 3)
+	_glow.material = Fx.unshaded()
+	_glow.position = Vector2(0, -22)
+	add_child(_glow)
+	_icon.position = Vector2(0, -22)
+	_icon.material = Fx.unshaded()
+	add_child(_icon)
+	var shape := CollisionShape2D.new()
+	var circle := CircleShape2D.new()
+	circle.radius = 10.0
+	shape.shape = circle
+	shape.position = Vector2(0, -6)
+	add_child(shape)
+	if price > 0:
+		_price_label = Label.new()
+		_price_label.add_theme_font_size_override(&"font_size", 8)
+		_price_label.add_theme_constant_override(&"outline_size", 3)
+		_price_label.add_theme_color_override(&"font_outline_color", Color("141b1b"))
+		_price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_price_label.size = Vector2(40, 10)
+		_price_label.position = Vector2(-20, 1)
+		_price_label.material = Fx.unshaded()
+		add_child(_price_label)
+	_refresh()
+
+
+func _refresh() -> void:
+	_icon.visible = not _empty
+	_glow.visible = not _empty
+	if _price_label:
+		_price_label.visible = not _empty
+		_price_label.text = "%d c" % price
+	if _empty:
+		return
+	var color := Color.WHITE
+	match content_type:
+		"item":
+			_icon.texture = load(ItemDB.get_item(content_id).icon)
+			color = ItemDB.QUALITY_COLORS[int(ItemDB.get_item(content_id).quality)]
+		"gun":
+			_icon.texture = GunDB.icon(content_id)
+			color = ItemDB.QUALITY_COLORS[int(GunDB.get_gun(content_id).quality)]
+		"pickup":
+			var def: Dictionary = Pickup.KINDS[String(content_id)]
+			var tex: Texture2D = load(def.tex)
+			if def.has("region"):
+				var atlas := AtlasTexture.new()
+				atlas.atlas = tex
+				atlas.region = def.region
+				tex = atlas
+			elif def.has("frames"):
+				var atlas2 := AtlasTexture.new()
+				atlas2.atlas = tex
+				atlas2.region = Rect2(Vector2.ZERO, Vector2(def.size))
+				tex = atlas2
+			_icon.texture = tex
+	_glow.modulate = Color(color.r * 1.6, color.g * 1.6, color.b * 1.6, 0.55)
+
+
+func _physics_process(delta: float) -> void:
+	_time += delta
+	_cooldown -= delta
+	_icon.position.y = -22.0 + sin(_time * 2.5) * 2.0
+	_glow.position.y = _icon.position.y
+	_glow.rotation += delta * 0.8
+	if _price_label and price > 0:
+		var anyone_rich := false
+		for node in get_tree().get_nodes_in_group(&"players"):
+			if (node.get(&"state") as PlayerState).coins >= price:
+				anyone_rich = true
+		_price_label.modulate = Color.WHITE if anyone_rich else Color(1, 0.5, 0.5)
+	if _empty or _cooldown > 0.0:
+		return
+	for body in get_overlapping_bodies():
+		if body.is_in_group(&"players") and body.call(&"is_alive"):
+			_take(body)
+			return
+
+
+func _take(player: Node2D) -> void:
+	var state: PlayerState = player.get(&"state")
+	if price > 0:
+		if state.coins < price:
+			_cooldown = 0.8
+			Events.toast.emit("NOT ENOUGH COINS")
+			Sound.play(&"empty_click", global_position)
+			return
+		if content_type == "pickup" and String(content_id).begins_with("heart") and state.hp >= state.max_hp:
+			_cooldown = 0.8
+			return
+		state.coins -= price
+		Sound.play(&"buy", global_position)
+	_cooldown = 1.0
+	match content_type:
+		"item":
+			var item := ItemDB.get_item(content_id)
+			var dropped := state.add_item(content_id)
+			Sound.play(&"item_pick")
+			Events.item_banner.emit(item.name, item.desc, int(item.quality))
+			player.call(&"celebrate", _icon.texture)
+			if not dropped.is_empty():
+				set_content("item", dropped)
+				price = 0
+				return
+		"gun":
+			var gun := GunDB.get_gun(content_id)
+			state.add_gun(content_id)
+			Sound.play(&"gun_pick")
+			Events.item_banner.emit(gun.name, gun.desc, int(gun.quality))
+			player.call(&"celebrate", _icon.texture)
+		"pickup":
+			var pickup := Pickup.spawn(String(content_id), get_parent(), global_position, false)
+			pickup._try_collect(player)
+			pickup.queue_free()
+	set_content(content_type, &"")
+	price = 0
+	if room:
+		room.call(&"on_pedestal_taken", self)

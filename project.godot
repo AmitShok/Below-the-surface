@@ -1,0 +1,63 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="Trapdoor"
+config/description="A roguelike shooter: procedurally generated floors, tons of items and guns, and every floor further down gets darker."
+run/main_scene="res://scenes/main_menu.tscn"
+config/features=PackedStringArray("4.7", "Forward Plus")
+config/icon="res://icon.png"
+
+[autoload]
+
+Events="*res://scripts/autoload/events.gd"
+Settings="*res://scripts/autoload/settings.gd"
+Controls="*res://scripts/autoload/controls.gd"
+Sound="*res://scripts/autoload/sound.gd"
+SceneFader="*res://scripts/autoload/scene_fader.gd"
+Run="*res://scripts/autoload/run.gd"
+
+[display]
+
+window/size/viewport_width=1152
+window/size/viewport_height=648
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[gui]
+
+theme/custom="res://resources/game_theme.tres"
+theme/custom_font="res://resources/ui_font.tres"
+theme/default_font_antialiasing=0
+theme/default_font_hinting=0
+
+[layer_names]
+
+2d_physics/layer_1="walls"
+2d_physics/layer_2="players"
+2d_physics/layer_3="enemies"
+2d_physics/layer_4="player_shots"
+2d_physics/layer_5="enemy_shots"
+2d_physics/layer_6="rocks"
+2d_physics/layer_7="pits"
+2d_physics/layer_8="pickups"
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+2d/default_gravity=0.0
+
+[rendering]
+
+textures/canvas_textures/default_texture_filter=0
+rendering_device/driver.windows="d3d12"
+viewport/hdr_2d=true
+2d/snap/snap_2d_transforms_to_pixel=false

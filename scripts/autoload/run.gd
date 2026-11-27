@@ -1,0 +1,135 @@
+extends Node
+## The current run (autoload "Run"): seed, floor and every player's state.
+##
+## Saved at the start of each floor to user://run.json (floor-start save,
+## Isaac-style): Continue rebuilds the same floor from the same seed with
+## the inventory the players had when they arrived.
+
+const PATH := "user://run.json"
+const VERSION := 1
+
+var run_seed := 0
+var floor_number := 1
+var players: Array[PlayerState] = []
+var active := false
+var elapsed := 0.0
+## Set when the run is won or lost (for the end screen).
+var outcome := ""
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_PAUSABLE
+
+
+## Static caches hold textures/materials; drop them on quit so Godot
+## doesn't report leaked resources at exit.
+func _exit_tree() -> void:
+	players.clear()
+	Room._wall_cache.clear()
+	Room._floor_cache.clear()
+	SpriteSheetUtil._strip_cache.clear()
+	Fx._debris.clear()
+	Fx._unshaded = null
+	Player._light_tex = null
+	DamageNumber._normal_settings = null
+	DamageNumber._crit_settings = null
+
+
+func _process(delta: float) -> void:
+	if active:
+		elapsed += delta
+
+
+## Starts a fresh run. `characters`: one id per player (co-op = several).
+func start_new(characters: Array, seed_value := 0) -> void:
+	run_seed = seed_value if seed_value != 0 else randi()
+	floor_number = 1
+	elapsed = 0.0
+	outcome = ""
+	players.clear()
+	for i in characters.size():
+		players.append(PlayerState.create(StringName(characters[i]), i, -1 if i == 0 else i - 1))
+	active = true
+
+
+## Seed for the current floor (each floor has its own).
+func floor_seed() -> int:
+	return hash([run_seed, floor_number])
+
+
+func next_floor() -> void:
+	floor_number += 1
+
+
+func is_last_floor() -> bool:
+	return floor_number >= FloorThemes.FLOOR_COUNT
+
+
+func save_floor_start() -> void:
+	var data := {
+		"version": VERSION,
+		"seed": run_seed,
+		"floor": floor_number,
+		"elapsed": elapsed,
+		"players": players.map(func(p: PlayerState) -> Dictionary: return p.to_dict()),
+		"saved_at": Time.get_datetime_string_from_system(),
+	}
+	var temp := PATH + ".tmp"
+	var file := FileAccess.open(temp, FileAccess.WRITE)
+	if file == null:
+		push_warning("Run: can't write save (%s)" % error_string(FileAccess.get_open_error()))
+		return
+	file.store_string(JSON.stringify(data, "\t"))
+	file.close()
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(temp), ProjectSettings.globalize_path(PATH))
+
+
+func has_save() -> bool:
+	return not _read().is_empty()
+
+
+func load_save() -> bool:
+	var data := _read()
+	if data.is_empty():
+		return false
+	run_seed = int(data.seed)
+	floor_number = int(data.floor)
+	elapsed = float(data.get("elapsed", 0.0))
+	outcome = ""
+	players.clear()
+	for entry in data.players:
+		players.append(PlayerState.from_dict(entry))
+	active = not players.is_empty()
+	return active
+
+
+func delete_save() -> void:
+	if FileAccess.file_exists(PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+
+
+## "Kaze  -  Floor 2: The Catacombs" for the Continue button.
+func save_summary() -> String:
+	var data := _read()
+	if data.is_empty():
+		return ""
+	var names := []
+	for entry in data.players:
+		names.append(CharacterDB.get_character(StringName(entry.get("character", "ninja"))).name)
+	var floor_value := int(data.floor)
+	return "%s  -  Floor %d: %s" % [" & ".join(names), floor_value, FloorThemes.get_theme(floor_value).name]
+
+
+func end_run(result: String) -> void:
+	outcome = result
+	active = false
+	delete_save()
+
+
+func _read() -> Dictionary:
+	if not FileAccess.file_exists(PATH):
+		return {}
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	if typeof(parsed) != TYPE_DICTIONARY or int(parsed.get("version", 0)) != VERSION:
+		return {}
+	return parsed

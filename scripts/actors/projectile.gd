@@ -1,0 +1,170 @@
+class_name Projectile
+extends Area2D
+## A player bullet. Built in code by Gun.fire() from the gun + the shooter's
+## stats. Walls and rocks are found with a ray each step so bullets can
+## bounce off them with the right normal; enemies are hit through the Area.
+
+const WALL_MASK := 1 | 32   # walls + rocks/crates
+const RICOCHET_SPEED_KEEP := 0.95
+
+var shooter: Node2D
+var damage := 5.0
+var is_crit := false
+var pierce := 0
+var bounce := 0
+var homing := 0.0
+var burn := 0.0
+var freeze := 0.0
+var chain := 0
+var explode := 0.0
+var explosion_scale := 1.0
+var split := 0
+var knockback := 60.0
+var range_left := 200.0
+var bullet_style := "round"
+var size := 1.0
+## Split children don't split again.
+var is_split := false
+
+var velocity := Vector2.ZERO
+var _hit: Dictionary = {}
+var _spent := false
+var _sprite := Sprite2D.new()
+var _tint := Color.WHITE
+var _trail_timer := 0.0
+
+
+func _ready() -> void:
+	collision_layer = 8          # player_shots
+	collision_mask = 4           # enemies
+	monitorable = false
+	var style: Dictionary = GunDB.BULLETS.get(bullet_style, GunDB.BULLETS.round)
+	_sprite.texture = load(style.tex)
+	_tint = style.tint * (1.25 if is_crit else 1.0)
+	_sprite.modulate = _tint
+	_sprite.material = Fx.unshaded()
+	_sprite.scale = Vector2.ONE * size
+	add_child(_sprite)
+	var shape := CollisionShape2D.new()
+	var circle := CircleShape2D.new()
+	circle.radius = float(style.radius) * size
+	shape.shape = circle
+	add_child(shape)
+	rotation = velocity.angle()
+	body_entered.connect(_on_body_entered)
+	# Pop in slightly larger (reads as a muzzle "spit").
+	_sprite.scale = Vector2.ONE * size * 1.5
+	create_tween().tween_property(_sprite, "scale", Vector2.ONE * size, 0.08)
+
+
+func _physics_process(delta: float) -> void:
+	if _spent:
+		return
+	if homing > 0.0:
+		_steer(delta)
+	var step := velocity * delta
+	var space := get_world_2d().direct_space_state
+	var query := PhysicsRayQueryParameters2D.create(global_position, global_position + step, WALL_MASK)
+	query.collide_with_areas = false
+	var hit := space.intersect_ray(query)
+	if not hit.is_empty():
+		var collider: Object = hit.collider
+		if collider and collider.has_method(&"take_hit"):
+			collider.take_hit(damage)
+		if bounce > 0:
+			bounce -= 1
+			global_position = hit.position + hit.normal * 1.5
+			velocity = velocity.bounce(hit.normal) * RICOCHET_SPEED_KEEP
+			rotation = velocity.angle()
+			Fx.spark(hit.position, _tint)
+			return
+		global_position = hit.position
+		_finish(true)
+		return
+	global_position += step
+	range_left -= step.length()
+	if bullet_style == "flame":
+		_sprite.rotation += delta * 9.0
+		_sprite.modulate.a = clampf(range_left / 40.0, 0.2, 1.0)
+	if range_left <= 0.0:
+		_finish(explode > 0.0)
+
+
+func _steer(delta: float) -> void:
+	var target := _nearest_enemy(140.0)
+	if target == null:
+		return
+	var desired := global_position.direction_to(target.global_position + Vector2(0, -4)) * velocity.length()
+	velocity = velocity.lerp(desired, clampf(homing * 3.0 * delta, 0.0, 1.0)).normalized() * velocity.length()
+	rotation = velocity.angle()
+
+
+func _nearest_enemy(max_distance: float) -> Node2D:
+	var best: Node2D = null
+	var best_d := max_distance
+	for node in get_tree().get_nodes_in_group(&"enemies"):
+		var enemy := node as Node2D
+		if _hit.has(enemy) or not enemy.call(&"can_be_hit"):
+			continue
+		var d := global_position.distance_to(enemy.global_position)
+		if d < best_d:
+			best_d = d
+			best = enemy
+	return best
+
+
+func _on_body_entered(body: Node2D) -> void:
+	if _spent or _hit.has(body) or not body.has_method(&"take_damage"):
+		return
+	if not body.call(&"can_be_hit"):
+		return
+	_hit[body] = true
+	if explode > 0.0:
+		_finish(true)
+		return
+	body.call(&"take_damage", damage, velocity.normalized() * knockback, is_crit, shooter)
+	if burn > 0.0:
+		body.call(&"ignite", damage * burn)
+	if freeze > 0.0 and randf() < freeze:
+		body.call(&"chill", 1.6)
+	if chain > 0:
+		ChainLightning.strike(body, damage * 0.6, chain, _hit, shooter)
+	Events.enemy_hit.emit(body, is_crit)
+	Fx.spark(global_position, _tint)
+	if split > 0 and not is_split:
+		_split()
+	if pierce > 0:
+		pierce -= 1
+	else:
+		_finish(false)
+
+
+## Splits into `split` weaker bullets fanning out from the impact.
+func _split() -> void:
+	var base_angle := velocity.angle()
+	for i in split:
+		var child := Projectile.new()
+		child.shooter = shooter
+		child.damage = damage * 0.5
+		child.bullet_style = bullet_style
+		child.size = size * 0.8
+		child.knockback = knockback * 0.5
+		child.range_left = 80.0
+		child.is_split = true
+		child._hit = _hit.duplicate()
+		var angle := base_angle + (i - (split - 1) * 0.5) * 0.6
+		child.velocity = Vector2.from_angle(angle) * velocity.length() * 0.8
+		get_parent().add_child.call_deferred(child)
+		child.set_deferred(&"global_position", global_position)
+
+
+func _finish(do_explode: bool) -> void:
+	if _spent:
+		return
+	_spent = true
+	if do_explode and explode > 0.0:
+		Explosion.blast(global_position, explode * explosion_scale, damage, shooter, false)
+	elif bullet_style != "flame":
+		Fx.spark(global_position, _tint)
+	set_deferred(&"monitoring", false)
+	queue_free()

@@ -1,0 +1,558 @@
+class_name Room
+extends Node2D
+## One room of the floor, built from its FloorMap.RoomInfo. Every room of
+## the floor exists at once at its grid position (so co-op players can be
+## in different rooms); a room's fight starts when the first player walks
+## in and its doors (shared DoorInfo) shut for everyone until it's cleared.
+
+signal cleared(room: Room)
+
+const WALLS := preload("res://assets/ninja/tiles/walls.png")
+const FLOORS := preload("res://assets/ninja/tiles/floors.png")
+const FOG := preload("res://assets/ninja/fx/fog.png")
+const SHOPKEEPER := preload("res://assets/ninja/characters/Master.png")
+
+var info: FloorMap.RoomInfo
+var map: FloorMap
+var theme: Dictionary
+var floor_number := 1
+var cell := Vector2i.ZERO
+var room_type := "normal"
+## Fight in progress (doors shut).
+var combat := false
+var boss: Node2D
+var game: Node
+
+var _rng := RandomNumberGenerator.new()
+var _doors := {}             # dir -> Door
+var _blocked := {}           # Vector2i tile -> String kind ("R","B","P","C")
+var _enemies: Array[Node2D] = []
+var _fog: Sprite2D
+var _fight_started := false
+
+static var _wall_cache := {}
+static var _floor_cache := {}
+
+
+func setup(room_info: FloorMap.RoomInfo, floor_map: FloorMap, floor_theme: Dictionary, floor_value: int, owner_game: Node) -> void:
+	info = room_info
+	map = floor_map
+	theme = floor_theme
+	floor_number = floor_value
+	cell = info.cell
+	room_type = info.type
+	game = owner_game
+	_rng.seed = info.seed
+
+
+func _ready() -> void:
+	add_to_group(&"rooms")
+	position = Geo.room_origin(cell)
+	y_sort_enabled = true
+	_build_floor()
+	_build_walls()
+	_build_doors()
+	_build_layout()
+	match room_type:
+		"start":
+			_build_start()
+		"treasure":
+			_build_treasure()
+		"shop":
+			_build_shop()
+		"secret":
+			_build_secret()
+	if float(theme.fog) > 0.0:
+		_build_fog()
+
+
+# --- Building ----------------------------------------------------------------------
+
+func _build_floor() -> void:
+	var key := [theme.floor, theme.floor_tint]
+	if not _floor_cache.has(key):
+		var image := FLOORS.get_image()
+		image.convert(Image.FORMAT_RGBA8)
+		var tile: Vector2i = theme.floor
+		_floor_cache[key] = ImageTexture.create_from_image(image.get_region(Rect2i(tile * 16, Vector2i(32, 32))))
+	var sprite := Sprite2D.new()
+	sprite.texture = _floor_cache[key]
+	sprite.centered = false
+	sprite.region_enabled = true
+	sprite.region_rect = Rect2(Vector2.ZERO, Geo.inner_rect().size)
+	sprite.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	sprite.position = Geo.inner_rect().position
+	sprite.modulate = theme.floor_tint
+	sprite.z_index = -20
+	add_child(sprite)
+	# A few darker scuffs so big floors don't look tiled.
+	for i in _rng.randi_range(2, 5):
+		var scuff := Sprite2D.new()
+		scuff.texture = preload("res://assets/art/smoke_puff.png")
+		scuff.region_enabled = true
+		scuff.region_rect = Rect2(7 * (i % 3), 0, 7, 7)
+		scuff.scale = Vector2.ONE * _rng.randf_range(2.0, 4.0)
+		scuff.modulate = Color(0, 0, 0, 0.12)
+		scuff.position = Vector2(_rng.randf_range(40, Geo.ROOM_W - 40), _rng.randf_range(40, Geo.ROOM_H - 40))
+		scuff.z_index = -19
+		add_child(scuff)
+
+
+static func wall_texture(frame: int) -> ImageTexture:
+	if _wall_cache.has(frame):
+		return _wall_cache[frame]
+	var source := WALLS.get_image()
+	source.convert(Image.FORMAT_RGBA8)
+	var o := Vector2i((frame % 2) * 80, (frame / 2) * 96)
+	var out := Image.create(Geo.ROOM_W, Geo.ROOM_H, false, Image.FORMAT_RGBA8)
+	var t := Geo.TILE
+	var w := Geo.ROOM_W
+	var h := Geo.ROOM_H
+	# Edges: plain tiles with a stone joint every few tiles.
+	var x := t
+	var n := 0
+	while x < w - t:
+		var joint := n % 5 == 2
+		out.blit_rect(source, Rect2i(o + Vector2i(24 if joint else 48, 0), Vector2i(t, t)), Vector2i(x, 0))
+		out.blit_rect(source, Rect2i(o + Vector2i(24 if joint else 48, 60), Vector2i(t, t)), Vector2i(x, h - t))
+		x += t
+		n += 1
+	var y := t
+	n = 0
+	while y < h - t:
+		var joint := n % 4 == 2
+		out.blit_rect(source, Rect2i(o + Vector2i(0, 40 if joint else 16), Vector2i(t, t)), Vector2i(0, y))
+		out.blit_rect(source, Rect2i(o + Vector2i(64, 40 if joint else 16), Vector2i(t, t)), Vector2i(w - t, y))
+		y += t
+		n += 1
+	out.blit_rect(source, Rect2i(o, Vector2i(t, t)), Vector2i(0, 0))
+	out.blit_rect(source, Rect2i(o + Vector2i(64, 0), Vector2i(t, t)), Vector2i(w - t, 0))
+	out.blit_rect(source, Rect2i(o + Vector2i(0, 60), Vector2i(t, t)), Vector2i(0, h - t))
+	out.blit_rect(source, Rect2i(o + Vector2i(64, 60), Vector2i(t, t)), Vector2i(w - t, h - t))
+	var texture := ImageTexture.create_from_image(out)
+	_wall_cache[frame] = texture
+	return texture
+
+
+func _build_walls() -> void:
+	var sprite := Sprite2D.new()
+	sprite.texture = wall_texture(int(theme.wall))
+	sprite.centered = false
+	sprite.modulate = theme.wall_tint
+	sprite.z_index = -10
+	add_child(sprite)
+	var body := StaticBody2D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	add_child(body)
+	var w := float(Geo.ROOM_W)
+	var h := float(Geo.ROOM_H)
+	var wall := float(Geo.WALL)
+	var half_gap := Geo.DOOR_WIDTH * 0.5
+	for dir in 4:
+		var has_door := map.door_between(cell, dir) != null
+		var horizontal := dir == Geo.Dir.UP or dir == Geo.Dir.DOWN
+		var length := w if horizontal else h
+		var mid := length * 0.5
+		var segments: Array = [[0.0, length]]
+		if has_door:
+			segments = [[0.0, mid - half_gap], [mid + half_gap, length]]
+		for seg in segments:
+			var shape := CollisionShape2D.new()
+			var rect := RectangleShape2D.new()
+			var seg_len: float = seg[1] - seg[0]
+			var center: float = (seg[0] + seg[1]) * 0.5
+			if horizontal:
+				rect.size = Vector2(seg_len, wall)
+				shape.position = Vector2(center, wall * 0.5 if dir == Geo.Dir.UP else h - wall * 0.5)
+			else:
+				rect.size = Vector2(wall, seg_len)
+				shape.position = Vector2(wall * 0.5 if dir == Geo.Dir.LEFT else w - wall * 0.5, center)
+			shape.shape = rect
+			body.add_child(shape)
+
+
+func _build_doors() -> void:
+	for dir in 4:
+		var door_info := map.door_between(cell, dir)
+		if door_info == null:
+			continue
+		var door := Door.new()
+		door.info = door_info
+		door.dir = dir
+		door.room = self
+		add_child(door)
+		_doors[dir] = door
+
+
+func _build_layout() -> void:
+	for row in Geo.ROWS:
+		var line: String = info.layout[row]
+		for col in Geo.COLS:
+			var ch := line[col]
+			var tile := Vector2i(col, row)
+			match ch:
+				"R":
+					_add_obstacle("rock", tile)
+				"B":
+					_add_obstacle("block", tile)
+				"C":
+					_add_obstacle("crate", tile)
+				"P":
+					var above := row > 0 and info.layout[row - 1][col] == "P"
+					_add_obstacle("pit", tile, above)
+				"S":
+					Hazard.spikes(self, Geo.tile_center(col, row))
+
+
+func _add_obstacle(kind: String, tile: Vector2i, pit_above := false) -> void:
+	var obstacle := Obstacle.create(kind, tile, pit_above, self)
+	add_child(obstacle)
+	_blocked[tile] = kind
+
+
+func on_obstacle_removed(obstacle: Obstacle) -> void:
+	_blocked.erase(Geo.tile_at(obstacle.position - Vector2(0, 8)))
+
+
+func _build_fog() -> void:
+	_fog = Sprite2D.new()
+	_fog.texture = FOG
+	_fog.centered = false
+	_fog.region_enabled = true
+	_fog.region_rect = Rect2(0, 0, Geo.ROOM_W, Geo.ROOM_H)
+	_fog.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	var tint: Color = theme.fog_tint
+	_fog.modulate = Color(tint.r, tint.g, tint.b, float(theme.fog))
+	_fog.z_index = 30
+	add_child(_fog)
+
+
+func _process(delta: float) -> void:
+	if _fog:
+		_fog.region_rect.position += Vector2(6.0, 2.0) * delta
+	if combat:
+		_check_clear()
+
+
+# --- Room types ------------------------------------------------------------------
+
+func _build_start() -> void:
+	if floor_number != 1:
+		return
+	var lines := [
+		"WASD move     MOUSE aim + shoot",
+		"SPACE / RMB roll     E bomb     Q active",
+		"R reload     TAB / WHEEL swap gun     M map",
+	]
+	for i in lines.size():
+		var label := Label.new()
+		label.text = lines[i]
+		label.add_theme_font_size_override(&"font_size", 8)
+		label.modulate = Color(1, 1, 1, 0.35)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.size = Vector2(300, 10)
+		label.position = Vector2(Geo.ROOM_W * 0.5 - 150, 130 + i * 12)
+		label.z_index = -15
+		add_child(label)
+
+
+func _build_treasure() -> void:
+	var center := Geo.ROOM_SIZE * 0.5 + Vector2(0, 8)
+	if _rng.randf() < 0.7:
+		_add_pedestal("item", game.call(&"roll_item", "treasure", _rng), center)
+	else:
+		_add_pedestal("gun", game.call(&"roll_gun", _rng), center)
+
+
+func _build_secret() -> void:
+	var center := Geo.ROOM_SIZE * 0.5 + Vector2(0, 8)
+	if _rng.randf() < 0.65:
+		_add_pedestal("item", game.call(&"roll_item", "secret", _rng), center)
+	else:
+		_add_pedestal("gun", game.call(&"roll_gun", _rng), center)
+	for i in 4:
+		var pickup := Pickup.spawn("coin", self, global_position + center + Vector2(-40 + i * 26, 40), false)
+		pickup.position = center + Vector2(-40 + i * 26, 40)
+
+
+func _build_shop() -> void:
+	var keeper := Sprite2D.new()
+	var atlas := AtlasTexture.new()
+	atlas.atlas = SHOPKEEPER
+	atlas.region = Rect2(0, 0, 16, 16)
+	keeper.texture = atlas
+	keeper.offset = Vector2(0, -8)
+	keeper.position = Vector2(Geo.ROOM_W * 0.5, 62)
+	add_child(keeper)
+	var bob := keeper.create_tween().set_loops()
+	bob.tween_property(keeper, "scale", Vector2(1.05, 0.95), 0.6)
+	bob.tween_property(keeper, "scale", Vector2.ONE, 0.6)
+	var y := 128.0
+	var xs := [96.0, 144.0, 192.0, 240.0]
+	var item: StringName = game.call(&"roll_item", "shop", _rng)
+	_add_pedestal("item", item, Vector2(xs[0], y), ItemDB.price(item))
+	var gun: StringName = game.call(&"roll_gun", _rng)
+	_add_pedestal("gun", gun, Vector2(xs[1], y), GunDB.price(gun))
+	var goods := [["heart", 3], ["key", 5], ["bomb", 5], ["ammo", 6], ["armor", 8]]
+	FloorMap._shuffle(goods, _rng)
+	for i in 2:
+		_add_pedestal("pickup", StringName(goods[i][0]), Vector2(xs[2 + i], y), int(goods[i][1]))
+
+
+func _add_pedestal(type: String, id: StringName, local: Vector2, price := 0, stand := true) -> Pedestal:
+	var pedestal := Pedestal.new()
+	pedestal.price = price
+	pedestal.room = self
+	pedestal.show_stand = stand
+	pedestal.set_content(type, id)
+	pedestal.position = local
+	add_child(pedestal)
+	return pedestal
+
+
+## Chest / boss rewards.
+func spawn_reward_pedestal(type: String, world: Vector2) -> void:
+	var local := to_local(world)
+	local = local.clamp(Vector2(32, 40), Geo.ROOM_SIZE - Vector2(32, 24))
+	var id: StringName = game.call(&"roll_item", "treasure", _rng) if type == "item" else game.call(&"roll_gun", _rng)
+	var pedestal := _add_pedestal(type, id, local, 0, false)
+	pedestal.scale = Vector2(0.2, 1.8)
+	pedestal.create_tween().tween_property(pedestal, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
+func on_pedestal_taken(_pedestal: Pedestal) -> void:
+	pass
+
+
+# --- Players & fights --------------------------------------------------------------
+
+## Called by Game once a player is fully inside.
+func player_entered(_player: Node2D) -> void:
+	info.visited = true
+	map.reveal_around(cell)
+	if info.cleared or _fight_started:
+		return
+	if room_type == "normal":
+		_start_fight()
+	elif room_type == "boss":
+		_start_boss()
+
+
+func _start_fight() -> void:
+	_fight_started = true
+	combat = true
+	_set_doors_combat(true)
+	Sound.play(&"door_close")
+	var budget := 3 + floor_number * 2 + _rng.randi_range(0, 2) + mini(info.distance, 4) / 2
+	var pool := EnemyDB.pool(floor_number)
+	var spots := _spawn_spots()
+	var picks: Array[StringName] = []
+	var guard := 0
+	while budget > 0 and guard < 40:
+		guard += 1
+		var id: StringName = pool[_rng.randi() % pool.size()]
+		var cost := int(EnemyDB.get_enemy(id).cost)
+		if cost > budget:
+			continue
+		budget -= cost
+		picks.append(id)
+	for i in picks.size():
+		var spot: Vector2 = spots[i % spots.size()] + Vector2(_rng.randf_range(-3, 3), _rng.randf_range(-3, 3))
+		spawn_enemy(picks[i], global_position + spot)
+
+
+func _start_boss() -> void:
+	_fight_started = true
+	combat = true
+	_set_doors_combat(true)
+	Sound.play(&"door_close")
+	Sound.play(&"boss_alert")
+	var boss_id: StringName = EnemyDB.BOSSES[clampi(floor_number - 1, 0, EnemyDB.BOSSES.size() - 1)]
+	var node := Boss.new()
+	node.setup(boss_id, self, floor_number)
+	node.position = Geo.ROOM_SIZE * 0.5 + Vector2(0, -10)
+	add_child(node)
+	boss = node
+	_enemies.append(node)
+	node.died.connect(_on_boss_died)
+	Sound.play_music(&"boss_final" if floor_number >= FloorThemes.FLOOR_COUNT else &"boss", 0.6)
+
+
+## Spawns an enemy into this room (also used by bosses and splitters).
+func spawn_enemy(id: StringName, world: Vector2) -> Node2D:
+	var enemy := Enemy.new()
+	enemy.setup(id, self, floor_number)
+	var local := to_local(world).clamp(Vector2(24, 26), Geo.ROOM_SIZE - Vector2(24, 18))
+	enemy.position = local
+	add_child(enemy)
+	_enemies.append(enemy)
+	Sound.play(&"spawn", world)
+	if not combat and not info.cleared:
+		combat = true
+		_set_doors_combat(true)
+	return enemy
+
+
+func _spawn_spots() -> Array[Vector2]:
+	var preferred: Array[Vector2] = []
+	var others: Array[Vector2] = []
+	for row in Geo.ROWS:
+		for col in Geo.COLS:
+			var ch: String = info.layout[row][col]
+			if RoomLayouts.blocks_walk(ch) or ch == "S":
+				continue
+			var p := Geo.tile_center(col, row) + Vector2(0, 6)
+			var near_door := false
+			for dir in _doors:
+				if p.distance_to(Geo.door_center(dir)) < 72.0:
+					near_door = true
+			if near_door:
+				continue
+			if ch == "e":
+				preferred.append(p)
+			else:
+				others.append(p)
+	FloorMap._shuffle(preferred, _rng)
+	FloorMap._shuffle(others, _rng)
+	preferred.append_array(others)
+	if preferred.is_empty():
+		preferred.append(Geo.ROOM_SIZE * 0.5)
+	return preferred
+
+
+func _set_doors_combat(on: bool) -> void:
+	for dir in _doors:
+		var door: Door = _doors[dir]
+		door.info.combat = maxi(0, door.info.combat + (1 if on else -1))
+
+
+func _check_clear() -> void:
+	for i in range(_enemies.size() - 1, -1, -1):
+		if not is_instance_valid(_enemies[i]) or not _enemies[i].is_in_group(&"enemies"):
+			_enemies.remove_at(i)
+	if not _enemies.is_empty():
+		return
+	combat = false
+	info.cleared = true
+	_set_doors_combat(false)
+	EnemyBullet.clear_all()
+	Sound.play(&"door_open")
+	Sound.play(&"room_clear")
+	for node in get_tree().get_nodes_in_group(&"players"):
+		(node.get(&"state") as PlayerState).charge_active()
+	if room_type == "normal":
+		_room_reward()
+	Events.room_cleared.emit(self)
+	cleared.emit(self)
+
+
+func _room_reward() -> void:
+	var luck := 0.0
+	for node in get_tree().get_nodes_in_group(&"players"):
+		luck = maxf(luck, float(node.call(&"stat", Stats.Stat.LUCK)))
+	if randf() > 0.55 + luck * 0.05:
+		return
+	var table := [["coin", 26], ["coin5", 6], ["heart_half", 10], ["heart", 6], ["key", 12], ["bomb", 12], ["ammo", 18], ["armor", 4], ["chest", 7], ["locked_chest", 3]]
+	var total := 0
+	for entry in table:
+		total += entry[1]
+	var roll := randi() % total
+	var pick := "coin"
+	for entry in table:
+		roll -= entry[1]
+		if roll < 0:
+			pick = entry[0]
+			break
+	var at := global_position + random_free_point(Vector2.INF, 0.0, 0.0, true)
+	if pick == "chest" or pick == "locked_chest":
+		var chest := Chest.new()
+		chest.locked = pick == "locked_chest"
+		chest.room = self
+		add_child(chest)
+		chest.global_position = at
+	else:
+		drop_pickup(pick, at)
+
+
+func _on_boss_died(_boss: Node2D) -> void:
+	var center := Geo.ROOM_SIZE * 0.5
+	_add_pedestal("item", game.call(&"roll_item", "boss", _rng), center + Vector2(-40, 8), 0)
+	drop_pickup("heart", global_position + center + Vector2(40, 0))
+	Sound.play_music(FloorThemes.get_theme(floor_number).music, 2.0)
+	game.call(&"on_boss_defeated", self)
+
+
+func add_trapdoor() -> Trapdoor:
+	var trapdoor := Trapdoor.new()
+	trapdoor.wall_frame = int(theme.wall)
+	trapdoor.position = Geo.ROOM_SIZE * 0.5 + Vector2(0, 30)
+	add_child(trapdoor)
+	return trapdoor
+
+
+# --- Helpers used by actors -----------------------------------------------------------
+
+func drop_pickup(kind: String, world: Vector2) -> void:
+	var pickup := Pickup.spawn(kind, self, world)
+	pickup.position = pickup.position.clamp(Vector2(24, 26), Geo.ROOM_SIZE - Vector2(24, 18))
+
+
+## A walkable point (room space). With `near` set, between min/max distance.
+func random_free_point(near: Vector2, min_d: float, max_d: float, local_only := false) -> Vector2:
+	for attempt in 40:
+		var col := _rng.randi_range(1, Geo.COLS - 2)
+		var row := _rng.randi_range(1, Geo.ROWS - 2)
+		if _blocked.has(Vector2i(col, row)):
+			continue
+		var p := Geo.tile_center(col, row) + Vector2(0, 6)
+		if near != Vector2.INF:
+			var d := (global_position + p).distance_to(near)
+			if d < min_d or d > max_d:
+				continue
+		return p if local_only else global_position + p
+	var fallback := Geo.ROOM_SIZE * 0.5
+	return fallback if local_only else global_position + fallback
+
+
+## Secret walls give way to nearby explosions.
+func on_explosion(world: Vector2, radius: float) -> void:
+	for dir in _doors:
+		var door: Door = _doors[dir]
+		if door.info.hidden and door.global_position.distance_to(world) <= radius + 20.0:
+			door.info.hidden = false
+			Sound.play(&"secret")
+			Events.toast.emit("SECRET ROOM!")
+			Fx.puff(door.global_position)
+			map.reveal_around(cell)
+			var other: FloorMap.RoomInfo = map.room(cell + Geo.OFFSETS[dir])
+			if other:
+				other.seen = true
+
+
+func reroll_items(_player: Node2D) -> void:
+	for node in get_children():
+		var pedestal := node as Pedestal
+		if pedestal == null or pedestal.content_id.is_empty():
+			continue
+		Fx.poof(pedestal.global_position + Vector2(0, -20))
+		if pedestal.content_type == "item":
+			pedestal.set_content("item", game.call(&"roll_item", "treasure", _rng))
+		elif pedestal.content_type == "gun":
+			pedestal.set_content("gun", game.call(&"roll_gun", _rng))
+
+
+func reroll_pickups(_player: Node2D) -> void:
+	for node in get_children():
+		var pickup := node as Pickup
+		if pickup == null or not pickup.collectable:
+			continue
+		var at := pickup.global_position
+		pickup.queue_free()
+		Fx.poof(at)
+		drop_pickup(["coin", "coin5", "heart", "key", "bomb", "ammo", "armor"].pick_random(), at)
+	reroll_items(_player)
+
+
+func get_door(dir: int) -> Door:
+	return _doors.get(dir)

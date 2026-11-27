@@ -1,0 +1,75 @@
+class_name Chest
+extends Area2D
+## Brown chests open on touch (pickups, sometimes an item); locked teal
+## chests need a key and hold a gun or an item (Gungeon style).
+
+const LITTLE := preload("res://assets/ninja/items/Treasure/LittleTreasureChest.png")
+const BIG := preload("res://assets/ninja/items/Treasure/BigTreasureChest.png")
+
+var locked := false
+var room: Node2D
+var _opened := false
+var _sprite := Sprite2D.new()
+var _atlas := AtlasTexture.new()
+var _toast_cooldown := 0.0
+
+
+func _ready() -> void:
+	collision_layer = 128
+	collision_mask = 2
+	monitorable = false
+	_atlas.atlas = BIG if locked else LITTLE
+	_atlas.region = Rect2(0, 0, 16, 14 if locked else 16)
+	_sprite.texture = _atlas
+	_sprite.offset = Vector2(0, -7)
+	add_child(_sprite)
+	var shape := CollisionShape2D.new()
+	var circle := CircleShape2D.new()
+	circle.radius = 9.0
+	shape.shape = circle
+	shape.position = Vector2(0, -5)
+	add_child(shape)
+	_sprite.scale = Vector2(0.3, 1.6)
+	create_tween().tween_property(_sprite, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _physics_process(delta: float) -> void:
+	_toast_cooldown -= delta
+	if _opened:
+		return
+	for body in get_overlapping_bodies():
+		if body.is_in_group(&"players") and body.call(&"is_alive"):
+			_try_open(body)
+			return
+
+
+func _try_open(player: Node2D) -> void:
+	var state: PlayerState = player.get(&"state")
+	if locked:
+		if state.keys <= 0:
+			if _toast_cooldown <= 0.0:
+				Events.toast.emit("NEED A KEY")
+				_toast_cooldown = 1.5
+			return
+		state.keys -= 1
+		state.changed.emit()
+		Sound.play(&"unlock", global_position)
+	_opened = true
+	_atlas.region.position.x = 16
+	Sound.play(&"chest_open", global_position)
+	_sprite.scale = Vector2(1.3, 0.7)
+	create_tween().tween_property(_sprite, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	Fx.spark(global_position + Vector2(0, -8), Fx.GLOW_WARM)
+	if room == null:
+		return
+	if locked:
+		if randf() < 0.6:
+			room.call(&"spawn_reward_pedestal", "gun", global_position + Vector2(0, 18))
+		else:
+			room.call(&"spawn_reward_pedestal", "item", global_position + Vector2(0, 18))
+	else:
+		if randf() < 0.1:
+			room.call(&"spawn_reward_pedestal", "item", global_position + Vector2(0, 18))
+		else:
+			for i in randi_range(2, 3):
+				room.call(&"drop_pickup", ["coin", "coin", "coin", "key", "bomb", "heart_half", "ammo"].pick_random(), global_position + Vector2(0, -6))

@@ -1,0 +1,151 @@
+class_name Stats
+extends RefCounted
+## Every player stat, and the stacking rule shared by items, synergies and
+## characters (same rule as Slime-Out):
+##     final = (base + sum(flat)) * (1 + sum(percent))
+## A modifier is a small array: [Stat, FLAT|PCT, value].
+## NOTE: saves store item ids, never stat values, so the enum can grow freely.
+
+enum Stat {
+	DAMAGE,        ## multiplier on gun damage (base 1)
+	FIRE_RATE,     ## multiplier on gun fire rate (base 1)
+	SHOT_SPEED,    ## multiplier on bullet speed (base 1)
+	RANGE,         ## multiplier on bullet range (base 1)
+	MOVE_SPEED,    ## px/s
+	SHOT_SIZE,     ## multiplier on bullet scale/hitbox (base 1)
+	LUCK,          ## better drops / item quality
+	EXTRA_SHOTS,   ## extra bullets per shot (fanned)
+	PIERCE,        ## enemies a bullet passes through
+	BOUNCE,        ## wall bounces
+	HOMING,        ## steering strength (0 = none)
+	CRIT_CHANCE,   ## 0..1
+	KNOCKBACK,     ## multiplier (base 1)
+	RELOAD_SPEED,  ## multiplier (base 1, higher = faster)
+	MAG_SIZE,      ## multiplier on magazine (base 1)
+	BURN,          ## burn dps as a fraction of hit damage
+	FREEZE,        ## chance to chill (slow) on hit
+	CHAIN,         ## lightning hops on hit
+	EXPLOSIVE,     ## explosion radius on impact (px)
+	ORBITALS,      ## shuriken orbiting the player
+	FAMILIARS,     ## spirit buddies that shoot
+	ROLL_COOLDOWN, ## multiplier (base 1, lower = faster)
+	SPREAD,        ## multiplier on gun spread (base 1)
+	SPLIT,         ## bullets split into N on hit
+	COIN_LUCK,     ## extra chance enemies drop coins
+	FLIGHT,        ## > 0 = fly over pits and rocks
+	CALTROPS,      ## > 0 = rolling drops damaging caltrops
+	ENEMY_SHOT_SPEED, ## multiplier on enemy bullet speed (base 1)
+	BOMB_IMMUNE,   ## > 0 = own explosions don't hurt
+	EXPLOSION_SIZE, ## multiplier on every explosion radius (base 1)
+}
+
+enum Mode { FLAT, PCT }
+
+const BASE := {
+	Stat.DAMAGE: 1.0,
+	Stat.FIRE_RATE: 1.0,
+	Stat.SHOT_SPEED: 1.0,
+	Stat.RANGE: 1.0,
+	Stat.MOVE_SPEED: 82.0,
+	Stat.SHOT_SIZE: 1.0,
+	Stat.CRIT_CHANCE: 0.04,
+	Stat.KNOCKBACK: 1.0,
+	Stat.RELOAD_SPEED: 1.0,
+	Stat.MAG_SIZE: 1.0,
+	Stat.ROLL_COOLDOWN: 1.0,
+	Stat.SPREAD: 1.0,
+	Stat.ENEMY_SHOT_SPEED: 1.0,
+	Stat.EXPLOSION_SIZE: 1.0,
+}
+
+## Multipliers that must never collapse to zero (or go negative).
+const FLOOR := {
+	Stat.DAMAGE: 0.3,
+	Stat.FIRE_RATE: 0.3,
+	Stat.SHOT_SPEED: 0.4,
+	Stat.RANGE: 0.4,
+	Stat.MOVE_SPEED: 45.0,
+	Stat.SHOT_SIZE: 0.5,
+	Stat.ROLL_COOLDOWN: 0.35,
+	Stat.SPREAD: 0.1,
+	Stat.ENEMY_SHOT_SPEED: 0.5,
+	Stat.RELOAD_SPEED: 0.3,
+	Stat.MAG_SIZE: 0.5,
+}
+const CAP := {
+	Stat.CRIT_CHANCE: 0.75,
+	Stat.FREEZE: 0.6,
+	Stat.MOVE_SPEED: 150.0,
+	Stat.EXTRA_SHOTS: 8.0,
+}
+
+const CRIT_MULTIPLIER := 2.0
+
+## Short labels shown in the stats panel and item descriptions.
+const LABELS := {
+	Stat.DAMAGE: "Damage",
+	Stat.FIRE_RATE: "Fire rate",
+	Stat.SHOT_SPEED: "Shot speed",
+	Stat.RANGE: "Range",
+	Stat.MOVE_SPEED: "Speed",
+	Stat.SHOT_SIZE: "Shot size",
+	Stat.LUCK: "Luck",
+	Stat.EXTRA_SHOTS: "Extra shots",
+	Stat.PIERCE: "Pierce",
+	Stat.BOUNCE: "Bounces",
+	Stat.HOMING: "Homing",
+	Stat.CRIT_CHANCE: "Crit",
+	Stat.KNOCKBACK: "Knockback",
+	Stat.RELOAD_SPEED: "Reload",
+	Stat.MAG_SIZE: "Magazine",
+	Stat.BURN: "Burn",
+	Stat.FREEZE: "Freeze",
+	Stat.CHAIN: "Chain",
+	Stat.EXPLOSIVE: "Explosive",
+	Stat.ORBITALS: "Orbitals",
+	Stat.FAMILIARS: "Familiars",
+	Stat.ROLL_COOLDOWN: "Roll cooldown",
+	Stat.SPREAD: "Spread",
+	Stat.SPLIT: "Split",
+	Stat.COIN_LUCK: "Coin luck",
+	Stat.FLIGHT: "Flight",
+	Stat.CALTROPS: "Caltrops",
+	Stat.ENEMY_SHOT_SPEED: "Enemy shot speed",
+	Stat.BOMB_IMMUNE: "Bomb immunity",
+	Stat.EXPLOSION_SIZE: "Blast size",
+}
+
+
+static func base(stat: Stat) -> float:
+	return BASE.get(stat, 0.0)
+
+
+## Applies the stacking rule to a list of modifiers.
+static func compute(stat: Stat, modifiers: Array) -> float:
+	var flat := 0.0
+	var pct := 0.0
+	for mod in modifiers:
+		if mod[0] != stat:
+			continue
+		if mod[1] == Mode.FLAT:
+			flat += mod[2]
+		else:
+			pct += mod[2]
+	var value := (base(stat) + flat) * (1.0 + pct)
+	if FLOOR.has(stat):
+		value = maxf(value, FLOOR[stat])
+	if CAP.has(stat):
+		value = minf(value, CAP[stat])
+	return value
+
+
+## "+25% Damage", "+1 Pierce" ... for banners and the stats panel.
+static func describe(mod: Array) -> String:
+	var label: String = LABELS.get(mod[0], "?")
+	var value: float = mod[2]
+	var sign := "+" if value >= 0.0 else "-"
+	if mod[1] == Mode.PCT:
+		return "%s%d%% %s" % [sign, roundi(absf(value) * 100.0), label]
+	if absf(value - roundf(value)) < 0.01:
+		return "%s%d %s" % [sign, roundi(absf(value)), label]
+	return "%s%.1f %s" % [sign, absf(value), label]
