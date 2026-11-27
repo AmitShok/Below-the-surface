@@ -41,6 +41,11 @@ var _wander := Vector2.ZERO
 var _spiral := 0.0
 var _charge_dir := Vector2.ZERO
 var _hurt_cooldown := {}
+## Clients: a copy driven by host snapshots (no AI, HP lives on the host).
+var puppet := false
+var _net_target := Vector2.ZERO
+var _net_facing := 0
+var _net_seen := false
 
 
 func setup(enemy_id: StringName, owner_room: Node2D, floor_value: int) -> void:
@@ -125,8 +130,11 @@ func target() -> Node2D:
 func _physics_process(delta: float) -> void:
 	if _dead:
 		return
-	_tick_status(delta)
 	_anim_time += delta
+	if puppet:
+		_puppet_tick(delta)
+		return
+	_tick_status(delta)
 	if _wake > 0.0:
 		_wake -= delta
 		_animate(Vector2.ZERO)
@@ -142,8 +150,7 @@ func _physics_process(delta: float) -> void:
 	_knock = _knock.move_toward(Vector2.ZERO, 600.0 * delta)
 	move_and_slide()
 	_animate(move if move != Vector2.ZERO else (player.global_position - global_position if player else Vector2.ZERO))
-	if player:
-		_contact(player)
+	_contact_all()
 
 
 ## Returns the desired move direction (unit-ish) for this frame.
@@ -320,60 +327,105 @@ func _ring(count: int, speed: float, style: String) -> void:
 	Sound.play(&"enemy_shoot", global_position)
 
 
-func _contact(player: Node2D) -> void:
+## Hurts every local player touching this enemy (puppet players are hurt
+## on their own machine).
+func _contact_all() -> void:
 	if _state == "buried":
 		return
-	if global_position.distance_to(player.global_position) < 10.0:
-		player.call(&"hurt", 1, global_position)
+	for node in get_tree().get_nodes_in_group(&"players"):
+		var player := node as Node2D
+		if player.get(&"is_local") and global_position.distance_to(player.global_position) < 10.0:
+			player.call(&"hurt", 1, global_position)
 
 
-func _animate(move: Vector2) -> void:
-	if move != Vector2.ZERO:
-		if absf(move.x) > absf(move.y):
-			_facing = 3 if move.x > 0.0 else 2
-		else:
-			_facing = 0 if move.y > 0.0 else 1
-	var fps := 8.0 if velocity.length() > 5.0 else 4.0
-	_sprite.texture = _frames[_facing][int(_anim_time * fps) % 4]
-	if def.get("flying", false):
-		_sprite.position.y = sin(_anim_time * 5.0) * 2.0
+# --- Network puppet (clients) -------------------------------------------------------
+
+## Host snapshot: position, facing, state flags.
+func apply_net(pos: Vector2, facing: int, buried: bool) -> void:
+	_net_target = pos
+	_net_facing = facing
+	_state = "buried" if buried else "idle"
+	if not _net_seen:
+		_net_seen = true
+		global_position = pos
 
 
-func _squash(amount: Vector2) -> void:
-	var base := Vector2.ONE * (1.25 if def.get("big", false) else 1.0)
-	_body.scale = amount * base
-	create_tween().tween_property(_body, "scale", base, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+func _puppet_tick(delta: float) -> void:
+	var before := global_position
+	if _net_target != Vector2.ZERO:
+		global_position = global_position.lerp(_net_target, clampf(delta * 12.0, 0.0, 1.0))
+	velocity = (global_position - before) / maxf(delta, 0.001)
+	_body.visible = _state != "buried"
+	_facing = _net_facing
+	_animate(Vector2.ZERO)
+	_contact_all()
+
+
+func snapshot() -> Array:
+	return [String(name), global_position, _facing, _state == "buried"]
 
 
 # --- Damage & status ----------------------------------------------------------------
 
+## Entry point for every hit. Hits from a remote player's puppet are ignored
+## (their own machine reports them); on clients the hit shows locally and is
+## sent to the host, which owns the shared HP.
 func take_damage(amount: float, knock: Vector2, is_crit: bool, source: Node2D) -> void:
 	if _dead:
 		return
+	if source and source.is_in_group(&"players") and not source.get(&"is_local"):
+		return
+	_hit_feedback(amount, knock, is_crit)
+	if puppet:
+		Net.request(&"rq_damage", [String(name), amount, knock, is_crit])
+		return
+	apply_damage(amount, is_crit, source)
+
+
+## Host: subtract HP (local hits, or a client's rq_damage).
+func apply_damage(amount: float, _is_crit: bool, source: Node2D) -> void:
+	if _dead:
+		return
 	hp -= amount
-	if not def.get("big", false):
-		_knock += knock
-	else:
-		_knock += knock * 0.3
+	if hp <= 0.0:
+		_die(source)
+
+
+## Host: a client's hit arrives (it already showed the feedback there).
+func apply_remote_damage(amount: float, knock: Vector2) -> void:
+	_knock += knock * (0.3 if def.get("big", false) else 1.0)
+	_flash.set_shader_parameter(&"flash", 1.0)
+	create_tween().tween_method(func(v: float) -> void: _flash.set_shader_parameter(&"flash", v), 1.0, 0.0, 0.12)
+	apply_damage(amount, false, null)
+
+
+func _hit_feedback(amount: float, knock: Vector2, is_crit: bool) -> void:
+	_knock += knock * (0.3 if def.get("big", false) else 1.0)
 	_flash.set_shader_parameter(&"flash", 1.0)
 	create_tween().tween_method(func(v: float) -> void: _flash.set_shader_parameter(&"flash", v), 1.0, 0.0, 0.12)
 	_squash(Vector2(1.2, 0.85))
 	DamageNumber.spawn(global_position + Vector2(0, -16), amount, is_crit)
 	Sound.play(&"enemy_crit" if is_crit else &"enemy_hit", global_position)
-	if hp <= 0.0:
-		_die(source)
 
 
 func ignite(dps: float) -> void:
+	if puppet:
+		Net.request(&"rq_status", [String(name), "burn", dps])
+		return
 	_burn_dps = maxf(_burn_dps, dps)
 	_burn_left = 3.0
 
 
 func chill(seconds: float) -> void:
+	if puppet:
+		Net.request(&"rq_status", [String(name), "chill", seconds])
+		return
 	_chill_left = maxf(_chill_left, seconds)
 
 
 func stun(seconds: float) -> void:
+	if puppet:
+		return
 	_stun_left = maxf(_stun_left, seconds)
 
 
@@ -403,16 +455,10 @@ func _tick_status(delta: float) -> void:
 func _die(source: Node2D) -> void:
 	if _dead:
 		return
-	_dead = true
-	remove_from_group(&"enemies")
-	collision_layer = 0
+	_death_fx()
 	if source and source.get(&"state") is PlayerState:
 		(source.get(&"state") as PlayerState).kills += 1
-	Sound.play(&"enemy_die", global_position)
-	Events.hit_stop(0.03)
-	Events.screen_shake.emit(0.12)
-	Fx.poof(global_position + Vector2(0, -6))
-	Fx.gibs(global_position + Vector2(0, -6), Color(1.6, 1.4, 1.4), 6)
+	Net.broadcast(&"net_enemy_dead", [String(name)])
 	if def.has("death_ring"):
 		_ring(int(def.death_ring), 70.0, "small")
 	if def.has("spawn_on_death") and room:
@@ -424,8 +470,45 @@ func _die(source: Node2D) -> void:
 		coin_luck = maxf(coin_luck, float(node.call(&"stat", Stats.Stat.COIN_LUCK)))
 	if room and randf() < 0.04 + coin_luck:
 		room.call(&"drop_pickup", "coin", global_position)
+
+
+## Death visuals (host: real death; client: the host said it died).
+func _death_fx() -> void:
+	if _dead:
+		return
+	_dead = true
+	remove_from_group(&"enemies")
+	collision_layer = 0
+	Sound.play(&"enemy_die", global_position)
+	Events.hit_stop(0.03)
+	Events.screen_shake.emit(0.12)
+	Fx.poof(global_position + Vector2(0, -6))
+	Fx.gibs(global_position + Vector2(0, -6), Color(1.6, 1.4, 1.4), 6)
 	Events.enemy_killed.emit(self)
 	died.emit(self)
 	var tween := create_tween()
 	tween.tween_property(_body, "scale", Vector2(1.6, 0.2), 0.12)
 	tween.tween_callback(queue_free)
+
+
+func net_die() -> void:
+	_death_fx()
+
+func _animate(move: Vector2) -> void:
+	if move != Vector2.ZERO:
+		if absf(move.x) > absf(move.y):
+			_facing = 3 if move.x > 0.0 else 2
+		else:
+			_facing = 0 if move.y > 0.0 else 1
+	var fps := 8.0 if velocity.length() > 5.0 else 4.0
+	_sprite.texture = _frames[_facing][int(_anim_time * fps) % 4]
+	if def.get("flying", false):
+		_sprite.position.y = sin(_anim_time * 5.0) * 2.0
+
+
+func _squash(amount: Vector2) -> void:
+	var base := Vector2.ONE * (1.25 if def.get("big", false) else 1.0)
+	_body.scale = amount * base
+	create_tween().tween_property(_body, "scale", base, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+

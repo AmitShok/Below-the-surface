@@ -40,16 +40,36 @@ func _process(delta: float) -> void:
 		elapsed += delta
 
 
-## Starts a fresh run. `characters`: one id per player (co-op = several).
-func start_new(characters: Array, seed_value := 0) -> void:
+## Starts a fresh run with one entry per player. An entry is a character id
+## (solo) or { "character", "device" (couch: -1 keyboard, 0.. gamepad),
+## "peer" (online owner), "name" }.
+func start_new(entries: Array, seed_value := 0) -> void:
 	run_seed = seed_value if seed_value != 0 else randi()
 	floor_number = 1
 	elapsed = 0.0
 	outcome = ""
 	players.clear()
-	for i in characters.size():
-		players.append(PlayerState.create(StringName(characters[i]), i, -1 if i == 0 else i - 1))
+	for i in entries.size():
+		var entry = entries[i]
+		if entry is Dictionary:
+			var state := PlayerState.create(StringName(entry.get("character", "ninja")), i, int(entry.get("device", -1)))
+			state.peer_id = int(entry.get("peer", 1))
+			state.display_name = String(entry.get("name", ""))
+			players.append(state)
+		else:
+			players.append(PlayerState.create(StringName(entry), i, -1 if i == 0 else i - 1))
 	active = true
+
+
+## The run entries again (used by "Run it back" on the end screen).
+func entries() -> Array:
+	return players.map(func(p: PlayerState) -> Dictionary:
+		return { "character": String(p.character), "device": p.device, "peer": p.peer_id, "name": p.display_name })
+
+
+## Is this player driven from this machine?
+func is_local(state: PlayerState) -> bool:
+	return not Net.is_online() or state.peer_id == Net.my_id()
 
 
 ## Seed for the current floor (each floor has its own).
@@ -66,6 +86,9 @@ func is_last_floor() -> bool:
 
 
 func save_floor_start() -> void:
+	# Online runs aren't saved (everyone would need to come back together).
+	if Net.is_online():
+		return
 	var data := {
 		"version": VERSION,
 		"seed": run_seed,

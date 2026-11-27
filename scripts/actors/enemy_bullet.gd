@@ -31,6 +31,7 @@ var _dying := false
 ## sync this). Speed is scaled by the players' slow-bullet items.
 static func fire(from: Vector2, angle: float, speed: float, bullet_style := "small", extra := {}) -> EnemyBullet:
 	var tree := Engine.get_main_loop() as SceneTree
+	Net.enemy_bullet(from, angle, speed, bullet_style, extra)
 	var bullet := EnemyBullet.new()
 	bullet.style = bullet_style
 	bullet.velocity = Vector2.from_angle(angle) * speed * speed_scale()

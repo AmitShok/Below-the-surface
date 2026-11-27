@@ -49,6 +49,7 @@ func _physics_process(delta: float) -> void:
 	bullet.shooter = player
 	bullet.damage = DAMAGE * float(player.call(&"stat", Stats.Stat.DAMAGE))
 	bullet.bullet_style = "magic"
+	bullet.cosmetic = not player.get(&"is_local")
 	bullet.range_left = 200.0
 	bullet.velocity = global_position.direction_to(enemy.global_position + Vector2(0, -4)) * 230.0
 	get_tree().get_first_node_in_group(&"bullet_layer").add_child(bullet)

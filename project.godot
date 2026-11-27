@@ -24,6 +24,7 @@ Controls="*res://scripts/autoload/controls.gd"
 Sound="*res://scripts/autoload/sound.gd"
 SceneFader="*res://scripts/autoload/scene_fader.gd"
 Run="*res://scripts/autoload/run.gd"
+Net="*res://scripts/autoload/net.gd"
 
 [display]
 
@@ -35,7 +36,7 @@ window/stretch/aspect="expand"
 [gui]
 
 theme/custom="res://resources/game_theme.tres"
-theme/custom_font="res://resources/ui_font.tres"
+theme/custom_font="res://resources/pixel_font.tres"
 theme/default_font_antialiasing=0
 theme/default_font_hinting=0
 

@@ -39,6 +39,9 @@ var _stun_left := 0.0
 var _time := 0.0
 var _pattern_index := 0
 var _intro := 1.6
+## Clients: a copy driven by host snapshots (patterns run on the host).
+var puppet := false
+var _net_target := Vector2.ZERO
 
 
 func setup(boss_id: StringName, owner_room: Node2D, floor_value: int) -> void:
@@ -116,9 +119,13 @@ func _physics_process(delta: float) -> void:
 	if _dead:
 		return
 	_time += delta
-	_tick_status(delta)
 	if _intro > 0.0:
 		_intro -= delta
+	if puppet:
+		_puppet_tick(delta)
+		return
+	_tick_status(delta)
+	if _intro > 0.0:
 		return
 	if not _busy and _stun_left <= 0.0:
 		_run_next_pattern()
@@ -132,9 +139,42 @@ func _physics_process(delta: float) -> void:
 		_sprite.flip_h = velocity.x < 0.0
 	if LOOKS[id].get("flying", false):
 		_body.position.y = sin(_time * 2.0) * 3.0
-	var player := target()
-	if player and player.global_position.distance_to(global_position) < 16.0:
-		player.call(&"hurt", 1, global_position)
+	_contact_all()
+
+
+## Only players on this machine get hurt here (others on their own machine).
+func _contact_all() -> void:
+	for node in get_tree().get_nodes_in_group(&"players"):
+		var player := node as Node2D
+		if player.get(&"is_local") and player.global_position.distance_to(global_position) < 16.0:
+			player.call(&"hurt", 1, global_position)
+
+
+# --- Network puppet (clients) -------------------------------------------------------
+
+func snapshot() -> Array:
+	return [String(name), global_position, 1 if _sprite.flip_h else 0, _body.modulate.a < 0.5, hp, phase]
+
+
+func apply_net(pos: Vector2, flip: int, hidden: bool, net_hp: float, net_phase: int) -> void:
+	_net_target = pos
+	_sprite.flip_h = flip == 1
+	_body.modulate.a = 0.0 if hidden else 1.0
+	if not is_equal_approx(net_hp, hp):
+		hp = net_hp
+		Events.boss_health_changed.emit(maxf(hp, 0.0), max_hp)
+	if net_phase == 2 and phase == 1:
+		_enter_phase_two()
+
+
+func _puppet_tick(delta: float) -> void:
+	if _net_target != Vector2.ZERO:
+		var before := global_position
+		global_position = global_position.lerp(_net_target, clampf(delta * 10.0, 0.0, 1.0))
+		_sprite.play(&"move" if before.distance_to(global_position) > 0.2 else &"idle")
+	if LOOKS[id].get("flying", false):
+		_body.position.y = sin(_time * 2.0) * 3.0
+	_contact_all()
 
 
 func _run_next_pattern() -> void:
@@ -412,19 +452,41 @@ func _cyclop_summon() -> void:
 
 # --- Damage ------------------------------------------------------------------------
 
-func take_damage(amount: float, _knock: Vector2, is_crit: bool, _source: Node2D) -> void:
+## Same rules as Enemy.take_damage: one shared HP pool on the host.
+func take_damage(amount: float, _knock: Vector2, is_crit: bool, source: Node2D) -> void:
 	if not can_be_hit():
 		return
-	hp -= amount
-	Events.boss_health_changed.emit(maxf(hp, 0.0), max_hp)
+	if source and source.is_in_group(&"players") and not source.get(&"is_local"):
+		return
 	_flash.set_shader_parameter(&"flash", 0.9)
 	create_tween().tween_method(func(v: float) -> void: _flash.set_shader_parameter(&"flash", v), 0.9, 0.0, 0.1)
 	DamageNumber.spawn(global_position + Vector2(0, -34), amount, is_crit)
 	Sound.play(&"enemy_crit" if is_crit else &"enemy_hit", global_position)
+	if puppet:
+		Net.request(&"rq_damage", [String(name), amount, Vector2.ZERO, is_crit])
+		return
+	apply_damage(amount, is_crit, source)
+
+
+func apply_damage(amount: float, _is_crit: bool, _source: Node2D) -> void:
+	if _dead:
+		return
+	hp -= amount
+	Events.boss_health_changed.emit(maxf(hp, 0.0), max_hp)
 	if phase == 1 and hp <= max_hp * 0.5:
 		_enter_phase_two()
 	if hp <= 0.0:
 		_die()
+
+
+func apply_remote_damage(amount: float, _knock: Vector2) -> void:
+	_flash.set_shader_parameter(&"flash", 0.9)
+	create_tween().tween_method(func(v: float) -> void: _flash.set_shader_parameter(&"flash", v), 0.9, 0.0, 0.1)
+	apply_damage(amount, false, null)
+
+
+func net_die() -> void:
+	_die()
 
 
 func _enter_phase_two() -> void:
@@ -438,11 +500,17 @@ func _enter_phase_two() -> void:
 
 
 func ignite(dps: float) -> void:
+	if puppet:
+		Net.request(&"rq_status", [String(name), "burn", dps])
+		return
 	_burn_dps = maxf(_burn_dps, dps)
 	_burn_left = 3.0
 
 
 func chill(seconds: float) -> void:
+	if puppet:
+		Net.request(&"rq_status", [String(name), "chill", seconds])
+		return
 	_chill_left = maxf(_chill_left, seconds * 0.5)
 
 
@@ -476,10 +544,12 @@ func _die() -> void:
 	Sound.play(&"boss_die", global_position)
 	Events.hit_stop(0.25)
 	Events.screen_shake.emit(1.0)
-	# Kill any adds so the room clears with the boss.
-	for node in get_tree().get_nodes_in_group(&"enemies"):
-		if node.get(&"room") == room and node.has_method(&"take_damage"):
-			node.call(&"take_damage", 9999.0, Vector2.ZERO, false, null)
+	if not puppet:
+		Net.broadcast(&"net_enemy_dead", [String(name)])
+		# Kill any adds so the room clears with the boss.
+		for node in get_tree().get_nodes_in_group(&"enemies"):
+			if node.get(&"room") == room and node.has_method(&"apply_damage"):
+				node.call(&"apply_damage", 9999.0, false, null)
 	var tween := create_tween()
 	for i in 8:
 		tween.tween_callback(func() -> void:

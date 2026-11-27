@@ -1,7 +1,0 @@
-[gd_resource type="FontVariation" format=3]
-
-[ext_resource type="FontFile" path="res://assets/ninja/ui/font.ttf" id="1_font"]
-
-[resource]
-base_font = ExtResource("1_font")
-spacing_space = 3

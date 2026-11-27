@@ -16,6 +16,8 @@ const ICON_COLORS := {
 var game: Node
 var _time := 0.0
 var _big := false
+## Resting position (set by the HUD layout).
+var home := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -30,7 +32,9 @@ func _process(delta: float) -> void:
 		_big = want_big
 		scale = Vector2.ONE * (2.0 if _big else 1.0)
 		var parent_size: Vector2 = (get_parent() as Control).size
-		position = (parent_size - size * scale) * 0.5 if _big else Vector2(parent_size.x - size.x - 4, 4)
+		position = (parent_size - size * scale) * 0.5 if _big else home
+	if not _big:
+		position = home
 	queue_redraw()
 
 

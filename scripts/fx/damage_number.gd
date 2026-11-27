@@ -41,7 +41,7 @@ static func spawn_text(at: Vector2, text: String, color: Color) -> void:
 	number.text = text
 	var settings := _settings(true).duplicate() as LabelSettings
 	settings.font_color = color
-	settings.font_size = 30
+	settings.font_size = 24
 	number.label_settings = settings
 	parent.add_child(number)
 	number.global_position = at - BOX * RENDER_SCALE * 0.5
@@ -74,11 +74,13 @@ func _animate(is_crit: bool) -> void:
 static func _settings(is_crit: bool) -> LabelSettings:
 	if _normal_settings == null:
 		_normal_settings = LabelSettings.new()
-		_normal_settings.font_size = 26
+		_normal_settings.font_size = 24
 		_normal_settings.font_color = Color("f4f4f4")
-		_normal_settings.outline_size = 8
-		_normal_settings.outline_color = Color("1a1c2c")
+		_normal_settings.shadow_size = 0
+		_normal_settings.shadow_offset = Vector2(3, 3)
+		_normal_settings.shadow_color = Color("0d1111")
+
 		_crit_settings = _normal_settings.duplicate()
-		_crit_settings.font_size = 34
+		_crit_settings.font_size = 24
 		_crit_settings.font_color = Color("ffcd75")
 	return _crit_settings if is_crit else _normal_settings

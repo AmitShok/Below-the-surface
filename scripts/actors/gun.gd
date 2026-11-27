@@ -131,6 +131,7 @@ func _fire(gun: Dictionary, d: Dictionary) -> void:
 	var damage := float(d.damage) * state.stat(Stats.Stat.DAMAGE)
 	var crit_chance := state.stat(Stats.Stat.CRIT_CHANCE)
 	var parent := get_tree().get_first_node_in_group(&"bullet_layer")
+	var volley := []
 	for i in count:
 		var angle: float
 		if is_ring:
@@ -158,6 +159,7 @@ func _fire(gun: Dictionary, d: Dictionary) -> void:
 		bullet.size = state.stat(Stats.Stat.SHOT_SIZE)
 		bullet.bullet_style = d.bullet
 		bullet.velocity = Vector2.from_angle(angle) * speed * randf_range(0.95, 1.05)
+		volley.append([bullet.velocity, bullet.pierce, bullet.bounce, bullet.homing, bullet.explode, bullet.split, bullet.range_left, bullet.size])
 		parent.add_child(bullet)
 		bullet.global_position = origin
 	gun.mag -= 1
@@ -168,6 +170,7 @@ func _fire(gun: Dictionary, d: Dictionary) -> void:
 	Events.screen_shake.emit(shake)
 	Events.camera_kick.emit(-Vector2.from_angle(aim_angle) * (1.0 + shake * 14.0))
 	Fx.muzzle_flare(origin, aim_angle)
+	Net.shot(state.index, { "origin": origin, "aim": aim_angle, "style": d.bullet, "sound": d.sound, "bullets": volley })
 	if d.bullet in ["round", "pellet"]:
 		Fx.casing(_holder.global_position, aim_angle, scale.y < 0.0)
 	fired.emit()
@@ -218,3 +221,32 @@ func _finish_reload(gun: Dictionary) -> void:
 func cancel_reload() -> void:
 	_reload_left = 0.0
 	_holder.rotation = 0.0
+
+
+## Online: replay another machine's volley as cosmetic bullets (they look
+## and bounce the same but never deal damage here - the shooter's machine
+## reports its own hits).
+func remote_fire(data: Dictionary) -> void:
+	var parent := get_tree().get_first_node_in_group(&"bullet_layer")
+	if parent == null:
+		return
+	var origin: Vector2 = data.origin
+	for entry in data.bullets:
+		var bullet := Projectile.new()
+		bullet.shooter = player
+		bullet.cosmetic = true
+		bullet.velocity = entry[0]
+		bullet.pierce = entry[1]
+		bullet.bounce = entry[2]
+		bullet.homing = entry[3]
+		bullet.explode = entry[4]
+		bullet.split = entry[5]
+		bullet.range_left = entry[6]
+		bullet.size = entry[7]
+		bullet.bullet_style = data.style
+		parent.add_child(bullet)
+		bullet.global_position = origin
+	aim(Vector2.from_angle(float(data.aim)))
+	_kick()
+	Sound.play(StringName(data.sound), origin)
+	Fx.muzzle_flare(origin, float(data.aim))

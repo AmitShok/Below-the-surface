@@ -21,6 +21,9 @@ var collectable := true
 var _sprite: Node2D
 var _time := 0.0
 var _grace := 0.35
+var _request_cooldown := 0.0
+## The Room that owns this pickup (for network names).
+var room: Node2D
 
 
 static func spawn(kind_id: String, parent: Node, at: Vector2, toss := true) -> Pickup:
@@ -85,48 +88,75 @@ func _toss() -> void:
 func _physics_process(delta: float) -> void:
 	_time += delta
 	_grace -= delta
+	_request_cooldown -= delta
 	if _grace <= 0.0:
 		_sprite.position.y = -6.0 + sin(_time * 4.0) * 1.0
 	if not collectable or _grace > 0.0:
 		return
 	for body in get_overlapping_bodies():
-		if body.is_in_group(&"players") and body.call(&"is_alive") and _try_collect(body):
-			return
+		if body.is_in_group(&"players") and body.call(&"is_alive") and body.get(&"is_local"):
+			var state: PlayerState = body.get(&"state")
+			if not can_take(kind, state):
+				continue
+			if Net.is_authority():
+				# Host / offline: take it now and tell everyone it's gone.
+				_try_collect(body)
+				if room:
+					Net.broadcast(&"net_remove_pickup", [room.get(&"cell"), String(name), true])
+				return
+			elif _request_cooldown <= 0.0 and room:
+				# Client: the host owns pickups - ask for it.
+				_request_cooldown = 0.5
+				Net.request(&"rq_pickup", [room.get(&"cell"), String(name), state.index])
+				return
+
+
+static func can_take(kind_id: String, state: PlayerState) -> bool:
+	if kind_id.begins_with("heart"):
+		return state.hp < state.max_hp
+	return true
+
+
+## Applies a pickup to a player's state (also used for network grants).
+static func apply(kind_id: String, state: PlayerState, at: Vector2) -> void:
+	match kind_id:
+		"coin":
+			state.coins = mini(99, state.coins + 1)
+			Sound.play(&"coin", at)
+		"coin5":
+			state.coins = mini(99, state.coins + 5)
+			Sound.play(&"coin", at, 0.8)
+		"heart", "heart_half":
+			state.heal(2 if kind_id == "heart" else 1)
+			Sound.play(&"heart", at)
+		"key":
+			state.keys = mini(99, state.keys + 1)
+			Sound.play(&"key", at)
+		"bomb":
+			state.bombs = mini(99, state.bombs + 1)
+			Sound.play(&"bomb_pick", at)
+		"ammo":
+			state.add_ammo_box()
+			Sound.play(&"ammo", at)
+			DamageNumber.spawn_text(at + Vector2(0, -14), "AMMO", Color("71ddee"))
+		"armor":
+			state.armor = mini(6, state.armor + 1)
+			Sound.play(&"armor_break", at, 1.4)
+	state.changed.emit()
 
 
 func _try_collect(player: Node2D) -> bool:
 	var state: PlayerState = player.get(&"state")
-	match kind:
-		"coin":
-			state.coins = mini(99, state.coins + 1)
-			Sound.play(&"coin", global_position)
-		"coin5":
-			state.coins = mini(99, state.coins + 5)
-			Sound.play(&"coin", global_position, 0.8)
-		"heart", "heart_half":
-			if state.hp >= state.max_hp:
-				return false
-			state.heal(2 if kind == "heart" else 1)
-			Sound.play(&"heart", global_position)
-		"key":
-			state.keys = mini(99, state.keys + 1)
-			Sound.play(&"key", global_position)
-		"bomb":
-			state.bombs = mini(99, state.bombs + 1)
-			Sound.play(&"bomb_pick", global_position)
-		"ammo":
-			state.add_ammo_box()
-			Sound.play(&"ammo", global_position)
-			DamageNumber.spawn_text(global_position + Vector2(0, -14), "AMMO", Color("71ddee"))
-		"armor":
-			state.armor = mini(6, state.armor + 1)
-			Sound.play(&"armor_break", global_position, 1.4)
-	state.changed.emit()
+	if not can_take(kind, state):
+		return false
+	apply(kind, state, global_position)
 	_collect_fx()
 	return true
 
 
 func _collect_fx() -> void:
+	if not collectable:
+		return
 	collectable = false
 	set_deferred(&"monitoring", false)
 	Fx.spark(global_position + Vector2(0, -6), Fx.GLOW_WARM)

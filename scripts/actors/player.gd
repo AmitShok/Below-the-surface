@@ -1,23 +1,40 @@
 class_name Player
 extends CharacterBody2D
 ## A playable hero. Reads controls from its own PlayerInput and keeps its
-## run inventory in a PlayerState, so several can play at once (co-op).
+## run inventory in a PlayerState, so several can play at once.
 ##
-## Juice: squash & stretch, walk bob, dust, dodge-roll with afterimages and
-## i-frames, hit flash + blink, knockback, hit-stop and shake on damage.
+## Co-op: a player is either LOCAL (driven by a PlayerInput on this machine
+## - couch co-op can have several) or REMOTE (a puppet of a player on another
+## machine, moved by network snapshots). Only local players take damage,
+## collect things and fire real (damaging) bullets on this machine.
+##
+## Animation: a layered rig - feet pivot (squash/stretch, lean) -> hop
+## offset (roll arcs, step bob) -> sprite. Squash is a spring, so moves
+## blend instead of snapping; facing has hysteresis so aiming near a
+## diagonal doesn't flicker; the walk cycle advances by distance travelled
+## so feet never slide.
 
 signal died
 
-const SHEET_FRAME := Vector2i(16, 16)
-const ROLL_TIME := 0.34
+const ROLL_TIME := 0.36
 const ROLL_IFRAMES := 0.3
 const ROLL_SPEED := 175.0
 const ROLL_COOLDOWN := 0.5
+const ROLL_HOP := 5.0
 const HURT_IFRAMES := 1.1
-const ACCEL := 900.0
-const FRICTION := 1100.0
+const ACCEL := 950.0
+const FRICTION := 1150.0
+## Pixels walked per animation frame.
+const STRIDE := 6.5
+const SQUASH_STIFFNESS := 420.0
+const SQUASH_DAMPING := 18.0
 const HIT_FLASH := preload("res://shaders/hit_flash.gdshader")
 const SHADOW := preload("res://assets/ninja/characters/shadow.png")
+const AIM_ARROW := preload("res://assets/ninja/ui/arrow.png")
+
+## Sheet rows (Ninja Adventure 64x112 character sheets).
+const ROW_JUMP := 5
+const ROW_SPECIAL := 6
 
 var state: PlayerState
 var input: PlayerInput
@@ -26,36 +43,54 @@ var cell := Vector2i(-1, -1)
 var gun: Gun
 ## Set by Game: false while transitions / cutscenes run.
 var controllable := true
+## False for puppets of players on other machines.
+var is_local := true
 
+var _feet := Node2D.new()      # squash / lean pivot at the feet
+var _hop := Node2D.new()       # vertical offset (roll arc, step bob)
 var _sprite := Sprite2D.new()
-var _body := Node2D.new()      # squash/stretch pivot (feet)
 var _shadow := Sprite2D.new()
 var _light := PointLight2D.new()
-var _frames: Array = []        # [dir][frame] -> AtlasTexture
+var _aim_arrow := Sprite2D.new()
+var _tag := Polygon2D.new()
+var _frames: Array = []        # [dir][row] -> AtlasTexture
 var _facing := 0               # 0 down, 1 up, 2 left, 3 right
-var _walk_time := 0.0
+var _stride := 0.0
+var _step_frame := 0
 var _roll_left := 0.0
 var _roll_cooldown := 0.0
 var _roll_dir := Vector2.ZERO
 var _iframes := 0.0
 var _knock := Vector2.ZERO
-var _squash_tween: Tween
-var _was_moving := false
 var _flash_material := ShaderMaterial.new()
 var _afterimage_timer := 0.0
 var _orbitals: Array[Node2D] = []
 var _familiars: Array[Node2D] = []
 var _dead := false
+var _time := 0.0
+var _moving := false
+var _pose_override := -1       # sheet row forced for a moment (celebrate)
+var _pose_left := 0.0
+# Squash spring (scale = 1 + _squash).
+var _squash := Vector2.ZERO
+var _squash_velocity := Vector2.ZERO
+var _lean := 0.0
+# Remote puppet targets.
+var _remote_target := Vector2.ZERO
+var _remote_aim := 0.0
+var _remote_move := Vector2.ZERO
+var _remote_seen := false
 
 
-func setup(player_state: PlayerState) -> void:
+func setup(player_state: PlayerState, local := true) -> void:
 	state = player_state
+	is_local = local
 	input = PlayerInput.new(state.device)
 
 
 func _ready() -> void:
 	add_to_group(&"players")
-	collision_layer = 2
+	collision_layer = 2 if is_local else 0
 	_update_mask()
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	var shape := CollisionShape2D.new()
@@ -69,8 +104,9 @@ func _ready() -> void:
 	_shadow.position = Vector2(0, -1)
 	_shadow.modulate = Color(1, 1, 1, 0.6)
 	add_child(_shadow)
-	add_child(_body)
-	_body.add_child(_sprite)
+	add_child(_feet)
+	_feet.add_child(_hop)
+	_hop.add_child(_sprite)
 	_sprite.offset = Vector2(0, -8)
 	_flash_material.shader = HIT_FLASH
 	_sprite.material = _flash_material
@@ -81,25 +117,41 @@ func _ready() -> void:
 		for row in 7:
 			var atlas := AtlasTexture.new()
 			atlas.atlas = sheet
-			atlas.region = Rect2(Vector2(dir * 16, row * 16), Vector2(SHEET_FRAME))
+			atlas.region = Rect2(Vector2(dir * 16, row * 16), Vector2(16, 16))
 			list.append(atlas)
 		_frames.append(list)
 	_sprite.texture = _frames[0][0]
 
 	gun = Gun.new()
 	gun.position = Vector2(0, -6)
-	_body.add_child(gun)
+	_hop.add_child(gun)
 	gun.setup(self, state)
 
 	_light.texture = _light_texture()
-	_light.texture_scale = 1.0
 	_light.energy = 1.1
 	_light.color = Color(1.0, 0.9, 0.75)
 	_light.position = Vector2(0, -6)
-	_light.shadow_enabled = false
 	add_child(_light)
+
+	# Gamepad players get an aim arrow (there's no mouse crosshair for them).
+	_aim_arrow.texture = AIM_ARROW
+	_aim_arrow.material = Fx.unshaded()
+	_aim_arrow.modulate = Color(CharacterDB.get_character(state.character).color, 0.85)
+	_aim_arrow.visible = false
+	_aim_arrow.z_index = 12
+	add_child(_aim_arrow)
+	# Co-op: a small coloured marker above each hero.
+	_tag.polygon = PackedVector2Array([Vector2(-3, 0), Vector2(3, 0), Vector2(0, 3)])
+	_tag.color = CharacterDB.get_character(state.character).color
+	_tag.position = Vector2(0, -25)
+	_tag.material = Fx.unshaded()
+	_tag.z_index = 12
+	_tag.visible = Run.players.size() > 1
+	add_child(_tag)
+
 	state.changed.connect(_on_state_changed)
 	_on_state_changed()
+	_remote_target = global_position
 
 
 static var _light_tex: GradientTexture2D
@@ -139,8 +191,11 @@ func is_rolling() -> bool:
 	return _roll_left > 0.0
 
 
+func facing() -> int:
+	return _facing
+
+
 func _update_mask() -> void:
-	# Walls always; rocks and pits unless flying.
 	var flying := state != null and state.stat(Stats.Stat.FLIGHT) > 0.0
 	collision_mask = 1 if flying else (1 | 32 | 64)
 
@@ -149,20 +204,34 @@ func _on_state_changed() -> void:
 	_update_mask()
 	_sync_orbitals()
 	_sync_familiars()
+	# Remote players' deaths arrive through their synced state.
+	if not is_local and state.hp <= 0 and not _dead:
+		_die()
+	elif not is_local and state.hp > 0 and _dead:
+		revive(state.hp)
 
+
+# --- Main loop ---------------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
+	_time += delta
+	if not is_local:
+		_puppet(delta)
+		_animate(delta)
+		return
 	if _dead:
+		_animate(delta)
 		return
 	_iframes = maxf(0.0, _iframes - delta)
 	_roll_cooldown = maxf(0.0, _roll_cooldown - delta)
 	var mouse := get_global_mouse_position()
 	var aim := input.aim(gun.global_position, mouse) if controllable else Vector2.from_angle(gun.aim_angle)
+	var move := Vector2.ZERO
 
 	if _roll_left > 0.0:
 		_roll(delta)
 	else:
-		var move := input.move() if controllable else Vector2.ZERO
+		move = input.move() if controllable else Vector2.ZERO
 		var speed := state.stat(Stats.Stat.MOVE_SPEED)
 		if move != Vector2.ZERO:
 			velocity = velocity.move_toward(move * speed, ACCEL * delta)
@@ -170,22 +239,11 @@ func _physics_process(delta: float) -> void:
 			velocity = velocity.move_toward(Vector2.ZERO, FRICTION * delta)
 		if controllable and input.roll_pressed() and _roll_cooldown <= 0.0:
 			_start_roll(move if move != Vector2.ZERO else aim)
-		_animate_walk(delta, move)
 		gun.aim(aim)
-		_face(aim)
+		_set_facing(aim)
 		if controllable:
 			gun.tick(delta, input.shooting(), input.reload_pressed())
-			var cycle := input.gun_cycle()
-			if cycle >= 100:
-				if cycle - 100 < state.guns.size() and cycle - 100 != state.gun_index:
-					gun.cancel_reload()
-					state.gun_index = cycle - 100
-					state.changed.emit()
-					Sound.play(&"reload_out", global_position, 1.3)
-			elif cycle != 0:
-				gun.cancel_reload()
-				state.cycle_gun(cycle)
-				Sound.play(&"reload_out", global_position, 1.3)
+			_handle_gun_cycle()
 			if input.bomb_pressed():
 				_place_bomb()
 			if input.active_pressed():
@@ -193,49 +251,107 @@ func _physics_process(delta: float) -> void:
 		else:
 			gun.tick(delta, false, false)
 
+	_moving = move != Vector2.ZERO
 	var own := velocity
 	velocity += _knock
 	_knock = _knock.move_toward(Vector2.ZERO, 900.0 * delta)
+	var before := global_position
 	move_and_slide()
+	_stride += (global_position - before).length()
 	velocity = own
-	_blink()
+	_update_aim_arrow(aim)
+	_animate(delta)
 
 
-func _face(aim: Vector2) -> void:
-	if absf(aim.x) > absf(aim.y) * 0.9:
-		_facing = 3 if aim.x > 0.0 else 2
-	else:
-		_facing = 0 if aim.y > 0.0 else 1
+func _handle_gun_cycle() -> void:
+	var cycle := input.gun_cycle()
+	if cycle >= 100:
+		if cycle - 100 < state.guns.size() and cycle - 100 != state.gun_index:
+			gun.cancel_reload()
+			state.gun_index = cycle - 100
+			state.changed.emit()
+			Sound.play(&"reload_out", global_position, 1.3)
+	elif cycle != 0:
+		gun.cancel_reload()
+		state.cycle_gun(cycle)
+		Sound.play(&"reload_out", global_position, 1.3)
 
 
-func _animate_walk(delta: float, move: Vector2) -> void:
-	var moving := move != Vector2.ZERO
-	if moving:
-		_walk_time += delta * 9.0
-		var frame := int(_walk_time) % 4
+func _update_aim_arrow(aim: Vector2) -> void:
+	var pad := not input.is_keyboard() or Input.get_connected_joypads().size() > 0 and Input.get_joy_axis(0, JOY_AXIS_RIGHT_X) ** 2 + Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y) ** 2 > 0.1
+	_aim_arrow.visible = pad and not _dead and _roll_left <= 0.0
+	if _aim_arrow.visible:
+		_aim_arrow.position = Vector2(0, -6) + aim * 26.0
+		_aim_arrow.rotation = aim.angle() - PI * 0.5
+
+
+## Hysteresis: only turn when the aim is clearly in another quadrant.
+func _set_facing(aim: Vector2) -> void:
+	var want := _facing
+	if absf(aim.x) > absf(aim.y) * 1.2:
+		want = 3 if aim.x > 0.0 else 2
+	elif absf(aim.y) > absf(aim.x) * 1.2:
+		want = 0 if aim.y > 0.0 else 1
+	if want != _facing:
+		_facing = want
+		_kick_squash(Vector2(0.12, -0.08))
+
+
+# --- Animation ---------------------------------------------------------------------
+
+func _animate(delta: float) -> void:
+	# Squash spring.
+	var force := -SQUASH_STIFFNESS * _squash - SQUASH_DAMPING * _squash_velocity
+	_squash_velocity += force * delta
+	_squash += _squash_velocity * delta
+	var breathe := 0.0
+	if _dead:
+		_sprite.texture = _frames[0][ROW_SPECIAL]
+		_feet.scale = Vector2.ONE
+		_hop.position.y = 0.0
+		return
+	if _pose_left > 0.0:
+		_pose_left -= delta
+		_sprite.texture = _frames[1][_pose_override]
+	elif _roll_left > 0.0:
+		_sprite.texture = _frames[_facing][ROW_JUMP]
+	elif _moving:
+		# Cycle advances with distance so feet don't slide.
+		var frame := int(_stride / STRIDE) % 4
+		if frame != _step_frame:
+			_step_frame = frame
+			if frame % 2 == 1:
+				Fx.dust(global_position + Vector2(randf_range(-2, 2), -1))
+				Sound.play(&"footstep", global_position)
 		_sprite.texture = _frames[_facing][frame]
-		# Bob on the contact frames, dust on the steps.
-		_sprite.position.y = -1.0 if frame % 2 == 1 else 0.0
-		if int(_walk_time) != int(_walk_time - delta * 9.0) and frame % 2 == 0:
-			Fx.dust(global_position + Vector2(0, -1))
-			Sound.play(&"footstep", global_position)
+		# Stepping frames sit 1px lower (weight on the planted foot).
+		_hop.position.y = 0.0 if frame % 2 == 1 else -1.0
 	else:
-		_walk_time = 0.0
+		_stride = 0.0
+		_step_frame = 0
 		_sprite.texture = _frames[_facing][0]
-		# Idle breathing.
-		_sprite.position.y = 0.0
-		_body.scale.y = 1.0 + sin(Time.get_ticks_msec() / 300.0) * 0.03
-	if moving != _was_moving:
-		_was_moving = moving
-		_squash(Vector2(0.85, 1.15) if moving else Vector2(1.15, 0.88), 0.14)
+		_hop.position.y = 0.0
+		breathe = sin(_time * 2.6) * 0.03
+	# Lean into movement.
+	var target_lean := clampf(velocity.x / 900.0, -0.09, 0.09) if _roll_left <= 0.0 else 0.0
+	_lean = lerpf(_lean, target_lean, clampf(delta * 12.0, 0.0, 1.0))
+	if _roll_left <= 0.0:
+		_feet.rotation = _lean
+	_feet.scale = Vector2(1.0 + _squash.x - breathe * 0.5, 1.0 + _squash.y + breathe)
+	_shadow.scale = Vector2.ONE * (1.0 + _hop.position.y * 0.04)
+	# Start / stop accents.
+	if _moving != _was_moving_anim:
+		_was_moving_anim = _moving
+		_kick_squash(Vector2(-0.08, 0.1) if _moving else Vector2(0.12, -0.1))
 
 
-func _squash(amount: Vector2, duration: float) -> void:
-	if _squash_tween:
-		_squash_tween.kill()
-	_body.scale = amount
-	_squash_tween = create_tween()
-	_squash_tween.tween_property(_body, "scale", Vector2.ONE, duration).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+var _was_moving_anim := false
+
+
+## Adds an impulse to the squash spring (x = wider, y = taller).
+func _kick_squash(amount: Vector2) -> void:
+	_squash += amount
+	_squash_velocity = Vector2.ZERO
 
 
 # --- Dodge roll ----------------------------------------------------------------
@@ -245,31 +361,49 @@ func _start_roll(direction: Vector2) -> void:
 	_roll_left = ROLL_TIME
 	_iframes = maxf(_iframes, ROLL_IFRAMES)
 	_roll_cooldown = ROLL_COOLDOWN * state.stat(Stats.Stat.ROLL_COOLDOWN) + ROLL_TIME
+	_set_facing(_roll_dir)
 	gun.visible = false
 	Sound.play(&"roll", global_position)
-	_squash(Vector2(1.3, 0.7), 0.1)
+	_kick_squash(Vector2(0.25, -0.22))
 	Fx.dust(global_position)
 	if state.stat(Stats.Stat.CALTROPS) > 0.0:
 		Hazard.caltrop(global_position, self, state.stat(Stats.Stat.CALTROPS) > 1.0)
+	Net.player_event(state.index, "roll", { "dir": _roll_dir })
 
 
 func _roll(delta: float) -> void:
 	_roll_left -= delta
 	var t := 1.0 - _roll_left / ROLL_TIME
-	velocity = _roll_dir * ROLL_SPEED * lerpf(1.0, 0.45, t)
-	# Tumble: spin the body and use the jump pose.
-	_sprite.texture = _frames[_facing][5]
-	_body.rotation = t * TAU * (1.0 if _roll_dir.x >= 0.0 else -1.0)
-	_body.scale = Vector2(1.0, 0.85 + 0.15 * absf(cos(t * PI)))
+	velocity = _roll_dir * ROLL_SPEED * lerpf(1.0, 0.4, t * t)
+	_roll_visual(t)
 	_afterimage_timer -= delta
 	if _afterimage_timer <= 0.0:
-		_afterimage_timer = 0.045
+		_afterimage_timer = 0.04
 		_afterimage()
 	if _roll_left <= 0.0:
-		_body.rotation = 0.0
-		gun.visible = true
-		_squash(Vector2(1.2, 0.85), 0.15)
-		Fx.dust(global_position)
+		_end_roll()
+
+
+## Hop arc + tuck: up and stretched along the dive, a slight tilt, then a
+## squashy landing. (Shared by local rolls and remote puppets.)
+func _roll_visual(t: float) -> void:
+	_hop.position.y = -sin(t * PI) * ROLL_HOP
+	var tilt := 0.35 * signf(_roll_dir.x if absf(_roll_dir.x) > 0.1 else 1.0)
+	_feet.rotation = sin(t * PI) * tilt
+	if t < 0.5:
+		_squash = _squash.lerp(Vector2(-0.12, 0.14), 0.3)
+
+
+func _end_roll() -> void:
+	_roll_left = 0.0
+	_hop.position.y = 0.0
+	_feet.rotation = 0.0
+	gun.visible = not _dead
+	gun.scale = Vector2(0.3, gun.scale.y)
+	create_tween().tween_property(gun, "scale:x", 1.0, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_kick_squash(Vector2(0.22, -0.18))
+	Fx.dust(global_position + Vector2(-3, 0))
+	Fx.dust(global_position + Vector2(3, 0))
 
 
 func _afterimage() -> void:
@@ -277,28 +411,87 @@ func _afterimage() -> void:
 	ghost.texture = _sprite.texture
 	ghost.offset = _sprite.offset
 	ghost.global_transform = _sprite.global_transform
-	ghost.modulate = Color(CharacterDB.get_character(state.character).color, 0.5)
+	ghost.modulate = Color(CharacterDB.get_character(state.character).color, 0.45)
 	ghost.material = Fx.unshaded()
 	ghost.z_index = -1
 	Fx.layer().add_child(ghost)
 	var tween := ghost.create_tween()
-	tween.tween_property(ghost, "modulate:a", 0.0, 0.22)
+	tween.tween_property(ghost, "modulate:a", 0.0, 0.2)
 	tween.tween_callback(ghost.queue_free)
+
+
+# --- Remote puppets ----------------------------------------------------------------
+
+## Network snapshot from the machine that owns this player.
+func apply_remote(position_value: Vector2, aim_angle: float, move_value: Vector2, room: Vector2i) -> void:
+	_remote_target = position_value
+	_remote_aim = aim_angle
+	_remote_move = move_value
+	cell = room
+	if not _remote_seen:
+		_remote_seen = true
+		global_position = position_value
+
+
+func _puppet(delta: float) -> void:
+	var to := _remote_target - global_position
+	if to.length() > 64.0:
+		global_position = _remote_target   # teleports / room changes
+	else:
+		global_position = global_position.lerp(_remote_target, clampf(delta * 14.0, 0.0, 1.0))
+	_stride += to.length() * clampf(delta * 14.0, 0.0, 1.0)
+	velocity = _remote_move * state.stat(Stats.Stat.MOVE_SPEED)
+	_moving = _remote_move.length() > 0.1
+	if _roll_left > 0.0:
+		_roll_left -= delta
+		_roll_visual(1.0 - _roll_left / ROLL_TIME)
+		_afterimage_timer -= delta
+		if _afterimage_timer <= 0.0:
+			_afterimage_timer = 0.04
+			_afterimage()
+		if _roll_left <= 0.0:
+			_end_roll()
+		return
+	var aim := Vector2.from_angle(_remote_aim)
+	gun.aim(aim)
+	_set_facing(aim)
+
+
+## Events from the owning machine (rolls, hurt flashes, pickups poses...).
+func remote_event(kind: String, data: Dictionary) -> void:
+	match kind:
+		"roll":
+			_roll_dir = data.dir
+			_roll_left = ROLL_TIME
+			gun.visible = false
+			_kick_squash(Vector2(0.25, -0.22))
+			Sound.play(&"roll", global_position)
+		"hurt":
+			_flash(Color(1, 0.3, 0.3))
+			_kick_squash(Vector2(0.2, -0.2))
+			Sound.play(&"player_hurt", global_position)
+		"celebrate":
+			_pose_override = ROW_SPECIAL
+			_pose_left = 0.9
+			_kick_squash(Vector2(-0.2, 0.25))
 
 
 # --- Damage --------------------------------------------------------------------
 
-## Returns true when the hit landed (false during i-frames / rolls).
+## Returns true when the hit landed (false during i-frames / rolls, and on
+## remote puppets - their own machine decides).
 func hurt(amount: int, from: Vector2) -> bool:
-	if _dead or _iframes > 0.0:
+	if not is_local or _dead or _iframes > 0.0:
 		return false
 	var result := state.take_hit(amount)
 	_iframes = HURT_IFRAMES
 	_knock = (global_position - from).normalized() * 140.0
 	_flash(Color(1, 0.3, 0.3))
+	_kick_squash(Vector2(0.3, -0.25))
 	Events.hit_stop(0.07)
 	Events.screen_shake.emit(0.45)
 	Events.player_hurt.emit(self)
+	Net.player_event(state.index, "hurt", {})
 	if result == "armor":
 		Sound.play(&"armor_break", global_position)
 		Fx.flash_ring(global_position + Vector2(0, -6), 26.0, Color(1.6, 1.8, 2.2))
@@ -322,8 +515,8 @@ func _flash(color: Color) -> void:
 	tween.tween_method(func(v: float) -> void: _flash_material.set_shader_parameter(&"flash", v), 1.0, 0.0, 0.25)
 
 
-func _blink() -> void:
-	if _iframes > 0.0 and _roll_left <= 0.0:
+func _process(_delta: float) -> void:
+	if _iframes > 0.0 and _roll_left <= 0.0 and not _dead:
 		_sprite.visible = int(_iframes * 20.0) % 2 == 0
 	else:
 		_sprite.visible = true
@@ -332,17 +525,34 @@ func _blink() -> void:
 func _die() -> void:
 	_dead = true
 	gun.visible = false
+	_aim_arrow.visible = false
 	velocity = Vector2.ZERO
 	collision_layer = 0
+	_roll_left = 0.0
+	_feet.rotation = 0.0
 	Sound.play(&"player_death", global_position)
 	Events.hit_stop(0.2)
 	Events.screen_shake.emit(0.8)
-	_sprite.texture = _frames[0][6]
-	var tween := create_tween()
-	tween.tween_property(_body, "rotation", PI * 0.5, 0.35).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-	tween.parallel().tween_property(_body, "modulate", Color(0.6, 0.4, 0.4), 0.6)
+	_sprite.modulate = Color(0.75, 0.6, 0.6)
+	_kick_squash(Vector2(0.4, -0.35))
 	died.emit()
 	Events.player_died.emit(self)
+
+
+## Co-op: a downed partner comes back (next floor / room clear).
+func revive(hp := 1) -> void:
+	if not _dead:
+		return
+	_dead = false
+	state.hp = maxi(state.hp, hp)
+	collision_layer = 2 if is_local else 0
+	gun.visible = true
+	_sprite.modulate = Color.WHITE
+	_iframes = 1.5
+	_kick_squash(Vector2(-0.25, 0.3))
+	Fx.flash_ring(global_position + Vector2(0, -8), 30.0, Color(1.6, 2.0, 1.6))
+	Sound.play(&"heart", global_position)
+	state.changed.emit()
 
 
 # --- Bombs & active items -----------------------------------------------------------
@@ -354,6 +564,7 @@ func _place_bomb() -> void:
 	state.bombs -= 1
 	state.changed.emit()
 	Bomb.place(global_position, self)
+	Net.world_event("bomb", { "pos": global_position, "player": state.index })
 
 
 func _use_active() -> void:
@@ -398,7 +609,7 @@ func _sync_familiars() -> void:
 		_familiars.pop_back().queue_free()
 
 
-## Isaac pickup pose: the new item is held up over the hero's head.
+## Isaac pickup pose: arms up, the new item held over the hero's head.
 func celebrate(icon: Texture2D) -> void:
 	var held := Sprite2D.new()
 	held.texture = icon
@@ -406,8 +617,11 @@ func celebrate(icon: Texture2D) -> void:
 	held.material = Fx.unshaded()
 	held.z_index = 10
 	add_child(held)
-	_squash(Vector2(0.8, 1.25), 0.3)
+	_pose_override = ROW_SPECIAL
+	_pose_left = 0.9
+	_kick_squash(Vector2(-0.2, 0.25))
 	Fx.flash_ring(global_position + Vector2(0, -20), 24.0, Color(2.0, 1.8, 1.2))
+	Net.player_event(state.index, "celebrate", {})
 	var tween := held.create_tween()
 	tween.tween_property(held, "position:y", -28.0, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_interval(0.7)
@@ -419,6 +633,7 @@ func celebrate(icon: Texture2D) -> void:
 func place_at(world: Vector2) -> void:
 	global_position = world
 	velocity = Vector2.ZERO
+	_remote_target = world
 	for buddy in _familiars:
 		if is_instance_valid(buddy):
 			buddy.global_position = world

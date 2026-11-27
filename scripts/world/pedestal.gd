@@ -72,8 +72,8 @@ func _ready() -> void:
 	if price > 0:
 		_price_label = Label.new()
 		_price_label.add_theme_font_size_override(&"font_size", 8)
-		_price_label.add_theme_constant_override(&"outline_size", 3)
-		_price_label.add_theme_color_override(&"font_outline_color", Color("141b1b"))
+		_price_label.add_theme_constant_override(&"shadow_offset_x", 1)
+		_price_label.add_theme_constant_override(&"shadow_offset_y", 1)
 		_price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_price_label.size = Vector2(40, 10)
 		_price_label.position = Vector2(-20, 1)
@@ -130,47 +130,71 @@ func _physics_process(delta: float) -> void:
 	if _empty or _cooldown > 0.0:
 		return
 	for body in get_overlapping_bodies():
-		if body.is_in_group(&"players") and body.call(&"is_alive"):
+		if body.is_in_group(&"players") and body.call(&"is_alive") and body.get(&"is_local"):
 			_take(body)
 			return
 
 
 func _take(player: Node2D) -> void:
 	var state: PlayerState = player.get(&"state")
-	if price > 0:
-		if state.coins < price:
-			_cooldown = 0.8
-			Events.toast.emit("NOT ENOUGH COINS")
-			Sound.play(&"empty_click", global_position)
-			return
-		if content_type == "pickup" and String(content_id).begins_with("heart") and state.hp >= state.max_hp:
-			_cooldown = 0.8
-			return
-		state.coins -= price
-		Sound.play(&"buy", global_position)
+	if price > 0 and state.coins < price:
+		_cooldown = 0.8
+		Events.toast.emit("NOT ENOUGH COINS")
+		Sound.play(&"empty_click", global_position)
+		return
+	if content_type == "pickup" and not Pickup.can_take(String(content_id), state):
+		_cooldown = 0.8
+		return
 	_cooldown = 1.0
-	match content_type:
-		"item":
-			var item := ItemDB.get_item(content_id)
-			var dropped := state.add_item(content_id)
-			Sound.play(&"item_pick")
-			Events.item_banner.emit(item.name, item.desc, int(item.quality))
-			player.call(&"celebrate", _icon.texture)
-			if not dropped.is_empty():
-				set_content("item", dropped)
-				price = 0
-				return
-		"gun":
-			var gun := GunDB.get_gun(content_id)
-			state.add_gun(content_id)
-			Sound.play(&"gun_pick")
-			Events.item_banner.emit(gun.name, gun.desc, int(gun.quality))
-			player.call(&"celebrate", _icon.texture)
-		"pickup":
-			var pickup := Pickup.spawn(String(content_id), get_parent(), global_position, false)
-			pickup._try_collect(player)
-			pickup.queue_free()
+	if not Net.is_authority():
+		# The host owns the stand: ask for its contents.
+		Net.request(&"rq_take", [room.get(&"cell"), String(name), state.index])
+		return
+	var type := content_type
+	var id := content_id
+	var cost := price
 	set_content(content_type, &"")
 	price = 0
+	var dropped := grant(player, type, id, cost, _icon.texture)
+	if not dropped.is_empty():
+		set_content("item", dropped)
 	if room:
+		Net.broadcast(&"net_pedestal_set", [room.get(&"cell"), String(name), content_type, content_id, 0])
 		room.call(&"on_pedestal_taken", self)
+
+
+## Host: hand over the contents to a client's player (returns them, or "").
+func take_for_remote() -> Array:
+	if _empty:
+		return []
+	var result := [content_type, content_id, price]
+	set_content(content_type, &"")
+	price = 0
+	return result
+
+
+## Gives `type`/`id` to a player (pays `cost`). Returns a swapped-out active
+## item to leave on the stand, or "".
+static func grant(player: Node2D, type: String, id: StringName, cost: int, icon: Texture2D) -> StringName:
+	var state: PlayerState = player.get(&"state")
+	if cost > 0:
+		state.coins = maxi(0, state.coins - cost)
+		Sound.play(&"buy", player.global_position)
+	var dropped: StringName = &""
+	match type:
+		"item":
+			var item := ItemDB.get_item(id)
+			dropped = state.add_item(id)
+			Sound.play(&"item_pick")
+			Events.item_banner.emit(item.name, item.desc, int(item.quality))
+			player.call(&"celebrate", icon if icon else load(item.icon))
+		"gun":
+			var gun := GunDB.get_gun(id)
+			state.add_gun(id)
+			Sound.play(&"gun_pick")
+			Events.item_banner.emit(gun.name, gun.desc, int(gun.quality))
+			player.call(&"celebrate", icon if icon else GunDB.icon(id))
+		"pickup":
+			Pickup.apply(String(id), state, player.global_position)
+	state.changed.emit()
+	return dropped

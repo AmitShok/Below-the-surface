@@ -64,6 +64,7 @@ func _try_unlock(player: Node2D) -> void:
 	state.keys -= 1
 	state.changed.emit()
 	info.key_locked = false
+	Net.world_event("unlock", { "door": info.id })
 	Sound.play(&"unlock", global_position)
 	Fx.spark(global_position, Fx.GLOW_WARM)
 

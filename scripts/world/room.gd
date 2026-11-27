@@ -29,6 +29,7 @@ var _blocked := {}           # Vector2i tile -> String kind ("R","B","P","C")
 var _enemies: Array[Node2D] = []
 var _fog: Sprite2D
 var _fight_started := false
+var _build_index := 0
 
 static var _wall_cache := {}
 static var _floor_cache := {}
@@ -249,7 +250,9 @@ func _build_start() -> void:
 		var label := Label.new()
 		label.text = lines[i]
 		label.add_theme_font_size_override(&"font_size", 8)
-		label.modulate = Color(1, 1, 1, 0.35)
+		label.modulate = Color(1, 1, 1, 0.45)
+		label.add_theme_constant_override(&"shadow_offset_x", 1)
+		label.add_theme_constant_override(&"shadow_offset_y", 1)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.size = Vector2(300, 10)
 		label.position = Vector2(Geo.ROOM_W * 0.5 - 150, 130 + i * 12)
@@ -272,8 +275,7 @@ func _build_secret() -> void:
 	else:
 		_add_pedestal("gun", game.call(&"roll_gun", _rng), center)
 	for i in 4:
-		var pickup := Pickup.spawn("coin", self, global_position + center + Vector2(-40 + i * 26, 40), false)
-		pickup.position = center + Vector2(-40 + i * 26, 40)
+		_make_pickup("coin", center + Vector2(-40 + i * 26, 40), _build_name("coin"), false)
 
 
 func _build_shop() -> void:
@@ -300,8 +302,15 @@ func _build_shop() -> void:
 		_add_pedestal("pickup", StringName(goods[i][0]), Vector2(xs[2 + i], y), int(goods[i][1]))
 
 
-func _add_pedestal(type: String, id: StringName, local: Vector2, price := 0, stand := true) -> Pedestal:
+## Names of things built with the room are the same on every machine.
+func _build_name(prefix: String) -> String:
+	_build_index += 1
+	return "%s_%d_%d_%d" % [prefix, cell.x, cell.y, _build_index]
+
+
+func _add_pedestal(type: String, id: StringName, local: Vector2, price := 0, stand := true, node_name := "") -> Pedestal:
 	var pedestal := Pedestal.new()
+	pedestal.name = node_name if node_name != "" else _build_name("ped")
 	pedestal.price = price
 	pedestal.room = self
 	pedestal.show_stand = stand
@@ -311,12 +320,19 @@ func _add_pedestal(type: String, id: StringName, local: Vector2, price := 0, sta
 	return pedestal
 
 
-## Chest / boss rewards.
+## Chest / boss rewards (host decides, clients get net_spawn_pedestal).
 func spawn_reward_pedestal(type: String, world: Vector2) -> void:
-	var local := to_local(world)
-	local = local.clamp(Vector2(32, 40), Geo.ROOM_SIZE - Vector2(32, 24))
+	if not Net.is_authority():
+		return
+	var local := to_local(world).clamp(Vector2(32, 40), Geo.ROOM_SIZE - Vector2(32, 24))
 	var id: StringName = game.call(&"roll_item", "treasure", _rng) if type == "item" else game.call(&"roll_gun", _rng)
-	var pedestal := _add_pedestal(type, id, local, 0, false)
+	var node_name: String = game.call(&"net_name", "ped")
+	_spawn_pedestal_local(node_name, type, id, local, false)
+	Net.broadcast(&"net_spawn_pedestal", [cell, node_name, type, id, local, false])
+
+
+func _spawn_pedestal_local(node_name: String, type: String, id: StringName, local: Vector2, stand: bool) -> void:
+	var pedestal := _add_pedestal(type, id, local, 0, stand, node_name)
 	pedestal.scale = Vector2(0.2, 1.8)
 	pedestal.create_tween().tween_property(pedestal, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
@@ -325,13 +341,12 @@ func on_pedestal_taken(_pedestal: Pedestal) -> void:
 	pass
 
 
-# --- Players & fights --------------------------------------------------------------
+# --- Players & fights (host-authoritative) -------------------------------------------
 
-## Called by Game once a player is fully inside.
+## Called on the host once a player (any machine's) is fully inside.
 func player_entered(_player: Node2D) -> void:
-	info.visited = true
-	map.reveal_around(cell)
-	if info.cleared or _fight_started:
+	mark_visited()
+	if not Net.is_authority() or info.cleared or _fight_started:
 		return
 	if room_type == "normal":
 		_start_fight()
@@ -339,17 +354,22 @@ func player_entered(_player: Node2D) -> void:
 		_start_boss()
 
 
+func mark_visited() -> void:
+	info.visited = true
+	map.reveal_around(cell)
+
+
 func _start_fight() -> void:
-	_fight_started = true
-	combat = true
-	_set_doors_combat(true)
-	Sound.play(&"door_close")
+	_begin_combat()
+	Net.broadcast(&"net_room_fight", [cell])
 	var budget := 3 + floor_number * 2 + _rng.randi_range(0, 2) + mini(info.distance, 4) / 2
+	# Co-op: a few more enemies per extra player.
+	budget += (Run.players.size() - 1) * (2 + floor_number)
 	var pool := EnemyDB.pool(floor_number)
 	var spots := _spawn_spots()
 	var picks: Array[StringName] = []
 	var guard := 0
-	while budget > 0 and guard < 40:
+	while budget > 0 and guard < 60:
 		guard += 1
 		var id: StringName = pool[_rng.randi() % pool.size()]
 		var cost := int(EnemyDB.get_enemy(id).cost)
@@ -362,35 +382,77 @@ func _start_fight() -> void:
 		spawn_enemy(picks[i], global_position + spot)
 
 
-func _start_boss() -> void:
+## Doors shut (all machines).
+func _begin_combat() -> void:
+	if _fight_started:
+		return
 	_fight_started = true
 	combat = true
 	_set_doors_combat(true)
 	Sound.play(&"door_close")
+
+
+## Client: the host started this room's fight.
+func net_begin_combat(is_boss: bool) -> void:
+	_begin_combat()
+	mark_visited()
+	if is_boss:
+		Sound.play(&"boss_alert")
+		Sound.play_music(&"boss_final" if floor_number >= FloorThemes.FLOOR_COUNT else &"boss", 0.6)
+
+
+func _start_boss() -> void:
+	_begin_combat()
+	Net.broadcast(&"net_room_fight", [cell, true])
 	Sound.play(&"boss_alert")
 	var boss_id: StringName = EnemyDB.BOSSES[clampi(floor_number - 1, 0, EnemyDB.BOSSES.size() - 1)]
+	var node_name: String = game.call(&"net_name", "boss")
+	spawn_boss_local(boss_id, node_name, false)
+	Net.broadcast(&"net_spawn_boss", [cell, boss_id, node_name])
+	Sound.play_music(&"boss_final" if floor_number >= FloorThemes.FLOOR_COUNT else &"boss", 0.6)
+
+
+func spawn_boss_local(boss_id: StringName, node_name: String, puppet: bool) -> Node2D:
 	var node := Boss.new()
+	node.name = node_name
+	node.puppet = puppet
 	node.setup(boss_id, self, floor_number)
 	node.position = Geo.ROOM_SIZE * 0.5 + Vector2(0, -10)
 	add_child(node)
 	boss = node
 	_enemies.append(node)
-	node.died.connect(_on_boss_died)
-	Sound.play_music(&"boss_final" if floor_number >= FloorThemes.FLOOR_COUNT else &"boss", 0.6)
+	game.call(&"register_enemy", node)
+	if not puppet:
+		node.died.connect(_on_boss_died)
+	return node
 
 
 ## Spawns an enemy into this room (also used by bosses and splitters).
+## Host only - clients get the same enemy through net_spawn_enemy.
 func spawn_enemy(id: StringName, world: Vector2) -> Node2D:
-	var enemy := Enemy.new()
-	enemy.setup(id, self, floor_number)
+	if not Net.is_authority():
+		return null
 	var local := to_local(world).clamp(Vector2(24, 26), Geo.ROOM_SIZE - Vector2(24, 18))
+	var node_name: String = game.call(&"net_name", "e")
+	var enemy := spawn_enemy_local(id, node_name, local, false)
+	Net.broadcast(&"net_spawn_enemy", [cell, id, node_name, local])
+	if not combat and not info.cleared:
+		_fight_started = false
+		_begin_combat()
+		Net.broadcast(&"net_room_fight", [cell])
+	return enemy
+
+
+func spawn_enemy_local(id: StringName, node_name: String, local: Vector2, puppet: bool) -> Node2D:
+	var enemy := Enemy.new()
+	enemy.name = node_name
+	enemy.puppet = puppet
+	enemy.setup(id, self, floor_number)
 	enemy.position = local
 	add_child(enemy)
 	_enemies.append(enemy)
-	Sound.play(&"spawn", world)
-	if not combat and not info.cleared:
-		combat = true
-		_set_doors_combat(true)
+	game.call(&"register_enemy", enemy)
+	Sound.play(&"spawn", global_position + local)
 	return enemy
 
 
@@ -428,10 +490,22 @@ func _set_doors_combat(on: bool) -> void:
 
 
 func _check_clear() -> void:
+	if not Net.is_authority():
+		return
 	for i in range(_enemies.size() - 1, -1, -1):
 		if not is_instance_valid(_enemies[i]) or not _enemies[i].is_in_group(&"enemies"):
 			_enemies.remove_at(i)
 	if not _enemies.is_empty():
+		return
+	finish_clear()
+	Net.broadcast(&"net_room_cleared", [cell])
+	if room_type == "normal":
+		_room_reward()
+
+
+## Doors open, bullets vanish, actives charge (every machine).
+func finish_clear() -> void:
+	if info.cleared and not combat:
 		return
 	combat = false
 	info.cleared = true
@@ -440,9 +514,8 @@ func _check_clear() -> void:
 	Sound.play(&"door_open")
 	Sound.play(&"room_clear")
 	for node in get_tree().get_nodes_in_group(&"players"):
-		(node.get(&"state") as PlayerState).charge_active()
-	if room_type == "normal":
-		_room_reward()
+		if node.get(&"is_local"):
+			(node.get(&"state") as PlayerState).charge_active()
 	Events.room_cleared.emit(self)
 	cleared.emit(self)
 
@@ -466,20 +539,32 @@ func _room_reward() -> void:
 			break
 	var at := global_position + random_free_point(Vector2.INF, 0.0, 0.0, true)
 	if pick == "chest" or pick == "locked_chest":
-		var chest := Chest.new()
-		chest.locked = pick == "locked_chest"
-		chest.room = self
-		add_child(chest)
-		chest.global_position = at
+		var node_name: String = game.call(&"net_name", "chest")
+		spawn_chest_local(node_name, pick == "locked_chest", to_local(at))
+		Net.broadcast(&"net_spawn_chest", [cell, node_name, pick == "locked_chest", to_local(at)])
 	else:
 		drop_pickup(pick, at)
 
 
+func spawn_chest_local(node_name: String, locked: bool, local: Vector2) -> Chest:
+	var chest := Chest.new()
+	chest.name = node_name
+	chest.locked = locked
+	chest.room = self
+	chest.position = local
+	add_child(chest)
+	return chest
+
+
 func _on_boss_died(_boss: Node2D) -> void:
+	if not Net.is_authority():
+		return
 	var center := Geo.ROOM_SIZE * 0.5
-	_add_pedestal("item", game.call(&"roll_item", "boss", _rng), center + Vector2(-40, 8), 0)
+	var node_name: String = game.call(&"net_name", "ped")
+	var id: StringName = game.call(&"roll_item", "boss", _rng)
+	_spawn_pedestal_local(node_name, "item", id, center + Vector2(-40, 8), true)
+	Net.broadcast(&"net_spawn_pedestal", [cell, node_name, "item", id, center + Vector2(-40, 8), true])
 	drop_pickup("heart", global_position + center + Vector2(40, 0))
-	Sound.play_music(FloorThemes.get_theme(floor_number).music, 2.0)
 	game.call(&"on_boss_defeated", self)
 
 
@@ -493,8 +578,31 @@ func add_trapdoor() -> Trapdoor:
 
 # --- Helpers used by actors -----------------------------------------------------------
 
+## Host only: drop a pickup and tell everyone (clients ignore the call).
 func drop_pickup(kind: String, world: Vector2) -> void:
-	var pickup := Pickup.spawn(kind, self, world)
+	if not Net.is_authority():
+		return
+	var node_name: String = game.call(&"net_name", "pk")
+	var pickup := _make_pickup(kind, to_local(world), node_name, true)
+	pickup.position = pickup.position.clamp(Vector2(24, 26), Geo.ROOM_SIZE - Vector2(24, 18))
+	Net.broadcast(&"net_spawn_pickup", [cell, kind, node_name, to_local(world)])
+
+
+func _make_pickup(kind: String, local: Vector2, node_name: String, toss: bool) -> Pickup:
+	var pickup := Pickup.new()
+	pickup.kind = kind
+	pickup.name = node_name
+	pickup.room = self
+	add_child(pickup)
+	pickup.position = local
+	if toss:
+		pickup.call(&"_toss")
+	return pickup
+
+
+## Client side of net_spawn_pickup.
+func spawn_pickup_local(kind: String, node_name: String, local: Vector2) -> void:
+	var pickup := _make_pickup(kind, local, node_name, true)
 	pickup.position = pickup.position.clamp(Vector2(24, 26), Geo.ROOM_SIZE - Vector2(24, 18))
 
 
@@ -515,7 +623,7 @@ func random_free_point(near: Vector2, min_d: float, max_d: float, local_only := 
 	return fallback if local_only else global_position + fallback
 
 
-## Secret walls give way to nearby explosions.
+## Secret walls give way to nearby explosions (deterministic on every machine).
 func on_explosion(world: Vector2, radius: float) -> void:
 	for dir in _doors:
 		var door: Door = _doors[dir]
@@ -530,28 +638,49 @@ func on_explosion(world: Vector2, radius: float) -> void:
 				other.seen = true
 
 
+## Host: re-roll every item/gun on a stand in this room.
 func reroll_items(_player: Node2D) -> void:
+	if not Net.is_authority():
+		return
 	for node in get_children():
 		var pedestal := node as Pedestal
 		if pedestal == null or pedestal.content_id.is_empty():
 			continue
 		Fx.poof(pedestal.global_position + Vector2(0, -20))
+		var id: StringName
 		if pedestal.content_type == "item":
-			pedestal.set_content("item", game.call(&"roll_item", "treasure", _rng))
+			id = game.call(&"roll_item", "treasure", _rng)
 		elif pedestal.content_type == "gun":
-			pedestal.set_content("gun", game.call(&"roll_gun", _rng))
+			id = game.call(&"roll_gun", _rng)
+		else:
+			continue
+		pedestal.set_content(pedestal.content_type, id)
+		Net.broadcast(&"net_pedestal_set", [cell, String(pedestal.name), pedestal.content_type, id, pedestal.price])
 
 
-func reroll_pickups(_player: Node2D) -> void:
+func reroll_pickups(player: Node2D) -> void:
+	if not Net.is_authority():
+		return
 	for node in get_children():
 		var pickup := node as Pickup
 		if pickup == null or not pickup.collectable:
 			continue
 		var at := pickup.global_position
-		pickup.queue_free()
-		Fx.poof(at)
+		remove_pickup(String(pickup.name), false)
+		Net.broadcast(&"net_remove_pickup", [cell, String(pickup.name)])
 		drop_pickup(["coin", "coin5", "heart", "key", "bomb", "ammo", "armor"].pick_random(), at)
-	reroll_items(_player)
+	reroll_items(player)
+
+
+func remove_pickup(node_name: String, collected: bool) -> void:
+	var pickup := get_node_or_null(NodePath(node_name)) as Pickup
+	if pickup == null:
+		return
+	if collected:
+		pickup.call(&"_collect_fx")
+	else:
+		Fx.poof(pickup.global_position)
+		pickup.queue_free()
 
 
 func get_door(dir: int) -> Door:

@@ -44,6 +44,8 @@ class DoorInfo:
 	var combat := 0
 	## Boss doors: shut until every living player stands at them (co-op).
 	var gate_closed := false
+	## Stable key (same on every machine) for network messages.
+	var id := ""
 
 	func is_open() -> bool:
 		return not key_locked and not hidden and combat <= 0 and not gate_closed
@@ -177,7 +179,8 @@ func _try_build(rng: RandomNumberGenerator, target: int) -> bool:
 			elif "treasure" in types:
 				door.kind = "treasure"
 				door.key_locked = floor_number > 1
-			doors[_key(cell, dir)] = door
+			door.id = _key(cell, dir)
+			doors[door.id] = door
 
 	# Every room except the start and secret starts with its layout.
 	for cell in rooms:
@@ -215,7 +218,8 @@ func _build_fallback() -> void:
 				var door := DoorInfo.new()
 				door.a = cell
 				door.b = other
-				doors[_key(cell, dir)] = door
+				door.id = _key(cell, dir)
+				doors[door.id] = door
 	rooms[START].visited = true
 	reveal_around(START)
 

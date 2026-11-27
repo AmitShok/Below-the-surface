@@ -25,6 +25,8 @@ var bullet_style := "round"
 var size := 1.0
 ## Split children don't split again.
 var is_split := false
+## A replay of another machine's shot: visuals only, never damages.
+var cosmetic := false
 
 var velocity := Vector2.ZERO
 var _hit: Dictionary = {}
@@ -122,14 +124,15 @@ func _on_body_entered(body: Node2D) -> void:
 	if explode > 0.0:
 		_finish(true)
 		return
-	body.call(&"take_damage", damage, velocity.normalized() * knockback, is_crit, shooter)
-	if burn > 0.0:
-		body.call(&"ignite", damage * burn)
-	if freeze > 0.0 and randf() < freeze:
-		body.call(&"chill", 1.6)
-	if chain > 0:
-		ChainLightning.strike(body, damage * 0.6, chain, _hit, shooter)
-	Events.enemy_hit.emit(body, is_crit)
+	if not cosmetic:
+		body.call(&"take_damage", damage, velocity.normalized() * knockback, is_crit, shooter)
+		if burn > 0.0:
+			body.call(&"ignite", damage * burn)
+		if freeze > 0.0 and randf() < freeze:
+			body.call(&"chill", 1.6)
+		if chain > 0:
+			ChainLightning.strike(body, damage * 0.6, chain, _hit, shooter)
+		Events.enemy_hit.emit(body, is_crit)
 	Fx.spark(global_position, _tint)
 	if split > 0 and not is_split:
 		_split()
@@ -151,6 +154,7 @@ func _split() -> void:
 		child.knockback = knockback * 0.5
 		child.range_left = 80.0
 		child.is_split = true
+		child.cosmetic = cosmetic
 		child._hit = _hit.duplicate()
 		var angle := base_angle + (i - (split - 1) * 0.5) * 0.6
 		child.velocity = Vector2.from_angle(angle) * velocity.length() * 0.8

@@ -15,6 +15,9 @@ var index := 0
 ## -1 = keyboard + mouse, 0.. = gamepad device.
 var device := -1
 var character: StringName = &"ninja"
+## Online: the peer that owns (controls) this player. 1 = host / offline.
+var peer_id := 1
+var display_name := ""
 
 ## Health in half hearts (Isaac): 6 = three full hearts.
 var max_hp := 6
@@ -258,7 +261,7 @@ func to_dict() -> Dictionary:
 	for gun in guns:
 		gun_list.append({ "id": String(gun.id), "ammo": gun.ammo, "mag": gun.mag })
 	return {
-		"index": index, "device": device, "character": String(character),
+		"index": index, "device": device, "character": String(character), "peer": peer_id, "name": display_name,
 		"max_hp": max_hp, "hp": hp, "armor": armor,
 		"coins": coins, "keys": keys, "bombs": bombs,
 		"items": items.map(func(id: StringName) -> String: return String(id)),
@@ -272,6 +275,8 @@ static func from_dict(data: Dictionary) -> PlayerState:
 	state.index = int(data.get("index", 0))
 	state.device = int(data.get("device", -1))
 	state.character = StringName(data.get("character", "ninja"))
+	state.peer_id = int(data.get("peer", 1))
+	state.display_name = String(data.get("name", ""))
 	state.max_hp = int(data.get("max_hp", 6))
 	state.hp = int(data.get("hp", 6))
 	state.armor = int(data.get("armor", 0))
@@ -294,3 +299,24 @@ static func from_dict(data: Dictionary) -> PlayerState:
 	for id in SynergyDB.active_for(state.owned_ids()):
 		state.synergies.append(id)
 	return state
+
+
+## Online: overwrite this mirror of a partner's state with their latest
+## snapshot (keeps the same object so HUD/Player connections stay valid).
+func apply_remote_dict(data: Dictionary) -> void:
+	var fresh := PlayerState.from_dict(data)
+	max_hp = fresh.max_hp
+	hp = fresh.hp
+	armor = fresh.armor
+	coins = fresh.coins
+	keys = fresh.keys
+	bombs = fresh.bombs
+	items = fresh.items
+	active = fresh.active
+	active_charge = fresh.active_charge
+	guns = fresh.guns
+	gun_index = fresh.gun_index
+	kills = fresh.kills
+	synergies = fresh.synergies
+	_cache_dirty = true
+	changed.emit()
