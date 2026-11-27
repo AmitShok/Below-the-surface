@@ -1,4 +1,4 @@
-# Trapdoor
+# Below the Surface
 
 A top-down roguelike shooter by Floor 38, inspired by *The Binding of Isaac* and *Enter the Gungeon*. Every run generates new floors. Clear rooms, loot items and guns, beat the floor boss and drop through the trapdoor. Each floor down is darker, foggier and creepier than the last.
 
@@ -100,5 +100,5 @@ Then run `godot --headless --path . --import`.
 ## Credits and licences
 
 - **Ninja Adventure Asset Pack** by Pixel-boy and AAA (CC0): characters, monsters, bosses, tilesets, items, FX, UI, font, music and sound effects. See `assets/ninja/LICENSE.txt`.
-- **Floor 38 original art and audio** (made in Aseprite and Godot for Slime-Out and Trapdoor): guns, bullets, doors, pickups, muzzle flash, sparks, casings, reticle and the weapon foley in `assets/audio/sfx`.
+- **Floor 38 original art and audio** (made in Aseprite and Godot for Slime-Out and Below the Surface): guns, bullets, doors, pickups, muzzle flash, sparks, casings, reticle and the weapon foley in `assets/audio/sfx`.
 - Only CC0 or self-made assets are used.

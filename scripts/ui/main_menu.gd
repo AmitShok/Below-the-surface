@@ -56,12 +56,12 @@ func _build_title() -> void:
 	_title_box.set_anchors_preset(Control.PRESET_CENTER)
 	_title_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	_title_box.add_theme_constant_override(&"separation", 16)
-	_title_box.position = Vector2(-220, -230)
-	_title_box.custom_minimum_size = Vector2(440, 460)
+	_title_box.position = Vector2(-450, -230)
+	_title_box.custom_minimum_size = Vector2(900, 460)
 	add_child(_title_box)
 	var title := Label.new()
-	title.text = "TRAPDOOR"
-	title.add_theme_font_size_override(&"font_size", 96)
+	title.text = "BELOW THE SURFACE"
+	title.add_theme_font_size_override(&"font_size", 64)
 	title.add_theme_color_override(&"font_color", Color("ffcb8d"))
 	title.add_theme_constant_override(&"outline_size", 18)
 	title.add_theme_color_override(&"font_outline_color", INK)

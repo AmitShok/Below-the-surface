@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="Trapdoor"
+config/name="Below the Surface"
 config/description="A roguelike shooter: procedurally generated floors, tons of items and guns, and every floor further down gets darker."
 run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")

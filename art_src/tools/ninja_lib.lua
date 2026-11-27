@@ -1,4 +1,4 @@
--- Shared helpers for Trapdoor's hand-made pixel art.
+-- Shared helpers for Below the Surface's hand-made pixel art.
 -- Everything is authored against the Ninja Adventure palette (CC0) at the
 -- pack's 1:1 16px density so new art matches the borrowed sprites.
 -- Art is written as character grids, built into .aseprite sources and
