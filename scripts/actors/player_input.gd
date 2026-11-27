@@ -13,6 +13,13 @@ var device := -1
 var _aim := Vector2.RIGHT
 var _pad_prev := {}
 
+## Couch co-op: false once another player owns gamepad 0.
+static var keyboard_uses_pad0 := true
+
+
+static func _pad0() -> bool:
+	return keyboard_uses_pad0 and Input.get_connected_joypads().size() > 0
+
 
 func _init(device_id := -1) -> void:
 	device = device_id
@@ -26,7 +33,7 @@ func move() -> Vector2:
 	if is_keyboard():
 		var v := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
 		# Gamepad 0 also drives player 1 when nobody else uses it.
-		if v == Vector2.ZERO and Input.get_connected_joypads().size() > 0:
+		if v == Vector2.ZERO and _pad0():
 			v = _stick(0, JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, STICK_DEADZONE)
 		return v.limit_length(1.0)
 	return _stick(device, JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, STICK_DEADZONE)
@@ -36,7 +43,7 @@ func move() -> Vector2:
 func aim(origin: Vector2, mouse_world: Vector2) -> Vector2:
 	if is_keyboard():
 		var pad := Vector2.ZERO
-		if Input.get_connected_joypads().size() > 0:
+		if _pad0():
 			pad = _stick(0, JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y, AIM_DEADZONE)
 		if pad != Vector2.ZERO:
 			_aim = pad.normalized()
@@ -55,31 +62,31 @@ func aim(origin: Vector2, mouse_world: Vector2) -> Vector2:
 
 func shooting() -> bool:
 	if is_keyboard():
-		return Input.is_action_pressed(&"shoot") or _trigger(0, JOY_AXIS_TRIGGER_RIGHT)
+		return Input.is_action_pressed(&"shoot") or (_pad0() and _trigger(0, JOY_AXIS_TRIGGER_RIGHT))
 	return _trigger(device, JOY_AXIS_TRIGGER_RIGHT)
 
 
 func roll_pressed() -> bool:
 	if is_keyboard():
-		return Input.is_action_just_pressed(&"roll") or _pad_just(0, &"roll", _trigger(0, JOY_AXIS_TRIGGER_LEFT) or Input.is_joy_button_pressed(0, JOY_BUTTON_B))
+		return Input.is_action_just_pressed(&"roll") or _pad0() and _pad_just(0, &"roll", _trigger(0, JOY_AXIS_TRIGGER_LEFT) or Input.is_joy_button_pressed(0, JOY_BUTTON_B))
 	return _pad_just(device, &"roll", _trigger(device, JOY_AXIS_TRIGGER_LEFT) or Input.is_joy_button_pressed(device, JOY_BUTTON_B))
 
 
 func bomb_pressed() -> bool:
 	if is_keyboard():
-		return Input.is_action_just_pressed(&"bomb") or _pad_just(0, &"bomb", Input.is_joy_button_pressed(0, JOY_BUTTON_X))
+		return Input.is_action_just_pressed(&"bomb") or _pad0() and _pad_just(0, &"bomb", Input.is_joy_button_pressed(0, JOY_BUTTON_X))
 	return _pad_just(device, &"bomb", Input.is_joy_button_pressed(device, JOY_BUTTON_X))
 
 
 func active_pressed() -> bool:
 	if is_keyboard():
-		return Input.is_action_just_pressed(&"active_item") or _pad_just(0, &"active", Input.is_joy_button_pressed(0, JOY_BUTTON_Y))
+		return Input.is_action_just_pressed(&"active_item") or _pad0() and _pad_just(0, &"active", Input.is_joy_button_pressed(0, JOY_BUTTON_Y))
 	return _pad_just(device, &"active", Input.is_joy_button_pressed(device, JOY_BUTTON_Y))
 
 
 func reload_pressed() -> bool:
 	if is_keyboard():
-		return Input.is_action_just_pressed(&"reload") or _pad_just(0, &"reload", Input.is_joy_button_pressed(0, JOY_BUTTON_A))
+		return Input.is_action_just_pressed(&"reload") or _pad0() and _pad_just(0, &"reload", Input.is_joy_button_pressed(0, JOY_BUTTON_A))
 	return _pad_just(device, &"reload", Input.is_joy_button_pressed(device, JOY_BUTTON_A))
 
 
@@ -96,9 +103,9 @@ func gun_cycle() -> int:
 				return 100 + i   # direct slot select
 			elif not Input.is_physical_key_pressed(KEY_1 + i):
 				_pad_prev["key%d" % i] = false
-		if _pad_just(0, &"next", Input.is_joy_button_pressed(0, JOY_BUTTON_RIGHT_SHOULDER)):
+		if _pad0() and _pad_just(0, &"next", Input.is_joy_button_pressed(0, JOY_BUTTON_RIGHT_SHOULDER)):
 			return 1
-		if _pad_just(0, &"prev", Input.is_joy_button_pressed(0, JOY_BUTTON_LEFT_SHOULDER)):
+		if _pad0() and _pad_just(0, &"prev", Input.is_joy_button_pressed(0, JOY_BUTTON_LEFT_SHOULDER)):
 			return -1
 		return 0
 	if _pad_just(device, &"next", Input.is_joy_button_pressed(device, JOY_BUTTON_RIGHT_SHOULDER)):

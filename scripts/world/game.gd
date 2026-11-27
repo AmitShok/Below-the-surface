@@ -98,6 +98,11 @@ func _build_rooms() -> void:
 
 
 func _spawn_players() -> void:
+	# Gamepad 0 also drives the keyboard player unless someone else owns it.
+	PlayerInput.keyboard_uses_pad0 = true
+	for state in Run.players:
+		if state.device == 0 and Run.is_local(state):
+			PlayerInput.keyboard_uses_pad0 = false
 	var start := Geo.room_center(FloorMap.START)
 	for i in Run.players.size():
 		var state := Run.players[i]

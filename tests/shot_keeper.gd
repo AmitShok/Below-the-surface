@@ -1,5 +1,9 @@
 extends Node
 ## Lives on the root across scene changes; see shot.gd.
+## Scenarios: menu, select, couch, online, start, combat, boss, shop,
+## treasure, split (2 couch players in different rooms).
+## Options: floor=, hero=, players= (couch run), items=a,b, guns=a,b,
+## wait=, fire=.
 
 var args := {}
 
@@ -7,18 +11,36 @@ var args := {}
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var scenario: String = args.get("scenario", "start")
-	if scenario in ["menu", "select"]:
+	if scenario in ["menu", "select", "couch", "online"]:
 		get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 		await _frames(40)
-		if scenario == "select":
-			var menu := get_tree().current_scene
-			menu.get(&"_title_box").hide()
-			menu.get(&"_select_box").show()
-			menu.call(&"_select", int(args.get("pick", "1")))
-		await _frames(30)
+		var menu := get_tree().current_scene
+		match scenario:
+			"select":
+				menu.call(&"_open_heroes", 0)
+				var cards: Array = menu.get(&"_cards")
+				cards[0].call(&"set_hero", int(args.get("pick", "1")))
+			"couch":
+				menu.call(&"_open_heroes", 1)
+				var cards: Array = menu.get(&"_cards")
+				cards[1].call(&"set_joined", true, 0)
+				cards[1].call(&"set_hero", 2)
+				cards[2].call(&"set_joined", true, 1)
+				cards[2].call(&"set_hero", 3)
+				cards[1].call(&"set_ready", true)
+			"online":
+				menu.call(&"_show_screen", menu.get(&"_online_screen"))
+		await _frames(int(args.get("wait", "40")))
 		_save()
 		return
-	Run.start_new([StringName(args.get("hero", "ninja"))], int(args.get("seed", "12345")))
+	var count := int(args.get("players", "1"))
+	if scenario == "split":
+		count = maxi(count, 2)
+	var heroes := ["ninja", "samurai", "hunter", "sorcerer"]
+	var entries := []
+	for i in count:
+		entries.append({ "character": args.get("hero", heroes[i]) if i == 0 else heroes[i], "device": -1 if i == 0 else i - 1 })
+	Run.start_new(entries, int(args.get("seed", "12345")))
 	Run.floor_number = int(args.get("floor", "1"))
 	get_tree().change_scene_to_file("res://scenes/game.tscn")
 	await _frames(20)
@@ -31,8 +53,8 @@ func _ready() -> void:
 		player.get(&"state").call(&"add_gun", StringName(gun))
 	var target := FloorMap.START
 	match scenario:
-		"combat", "boss", "shop", "treasure":
-			var want: String = { "combat": "normal", "boss": "boss", "shop": "shop", "treasure": "treasure" }[scenario]
+		"combat", "boss", "shop", "treasure", "split":
+			var want: String = { "combat": "normal", "boss": "boss", "shop": "shop", "treasure": "treasure", "split": "normal" }[scenario]
 			for cell in map.rooms:
 				if map.rooms[cell].type == want:
 					target = cell
@@ -57,8 +79,7 @@ func _frames(count: int) -> void:
 func _save() -> void:
 	var image := get_viewport().get_texture().get_image()
 	image.convert(Image.FORMAT_RGBA8)
-	if image.get_format() != Image.FORMAT_RGBA8 or ProjectSettings.get_setting("rendering/viewport/hdr_2d"):
-		image.linear_to_srgb()
+	image.linear_to_srgb()
 	image.save_png(args.get("out", "user://shot.png"))
 	print("saved ", args.get("out", "user://shot.png"))
 	Sound.quit_game()

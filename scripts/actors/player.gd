@@ -278,7 +278,7 @@ func _handle_gun_cycle() -> void:
 
 
 func _update_aim_arrow(aim: Vector2) -> void:
-	var pad := not input.is_keyboard() or Input.get_connected_joypads().size() > 0 and Input.get_joy_axis(0, JOY_AXIS_RIGHT_X) ** 2 + Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y) ** 2 > 0.1
+	var pad := not input.is_keyboard() or PlayerInput._pad0() and Input.get_joy_axis(0, JOY_AXIS_RIGHT_X) ** 2 + Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y) ** 2 > 0.1
 	_aim_arrow.visible = pad and not _dead and _roll_left <= 0.0
 	if _aim_arrow.visible:
 		_aim_arrow.position = Vector2(0, -6) + aim * 26.0
