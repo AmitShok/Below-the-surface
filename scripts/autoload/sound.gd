@@ -190,6 +190,8 @@ func play(id: StringName, at: Variant = null, pitch_scale := 1.0) -> void:
 	if _voices(id) >= int(def.get("voices", 4)):
 		return
 	_last_played[id] = now
+	if not _streams.has(id):
+		return  # shutting down
 	var list: Array = _streams[id]
 	var stream: AudioStream = list[randi() % list.size()]
 	var jitter: float = def.get("jitter", 0.0)
