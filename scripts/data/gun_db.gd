@@ -91,8 +91,15 @@ static func get_gun(id: StringName) -> Dictionary:
 	return GUNS.get(id, {})
 
 
+static var _icons := {}
+
+
+## Cached (see ItemDB.warm_icons: textures first loaded while drawing
+## render blank, so everything is loaded up front).
 static func icon(id: StringName) -> Texture2D:
-	return load(G + String(id) + ".png")
+	if not _icons.has(id):
+		_icons[id] = load(G + String(id) + ".png")
+	return _icons[id]
 
 
 ## Random found gun (never a starter) for chests, shops and treasure rooms.

@@ -176,3 +176,22 @@ static func roll(rng: RandomNumberGenerator, pool: String, floor_number: int, lu
 static func price(id: StringName) -> int:
 	var q: int = ITEMS.get(id, {}).get("quality", 1)
 	return [8, 12, 15, 22, 30][q]
+
+
+static var _icons := {}
+
+
+static func icon(id: StringName) -> Texture2D:
+	if not _icons.has(id):
+		_icons[id] = load(ITEMS[id].icon) if ITEMS.has(id) else null
+	return _icons[id]
+
+
+## Loads every item and gun icon up front. A texture first loaded inside a
+## _draw() call renders as a blank white box, so the HUD / build screens
+## must only ever draw icons that were loaded before (called from Run).
+static func warm_icons() -> void:
+	for id in ITEMS:
+		icon(id)
+	for id in GunDB.GUNS:
+		GunDB.icon(id)

@@ -35,6 +35,7 @@ var _floor_sub := Label.new()
 var _boss_face := TextureRect.new()
 var _boss_intro := Label.new()
 var _time := 0.0
+var _build: BuildPanel
 
 
 ## Text with a 1px ink outline (bitmap fonts have no vector outline).
@@ -82,6 +83,9 @@ func _ready() -> void:
 	_floor_sub.add_theme_color_override(&"font_color", Color("b3957f"))
 	_boss_face.modulate.a = 0.0
 	_root.add_child(_boss_face)
+	_build = BuildPanel.new()
+	_build.visible = false
+	_root.add_child(_build)
 
 	Events.item_banner.connect(_on_item_banner)
 	Events.synergy.connect(_on_synergy)
@@ -142,6 +146,7 @@ func _layout() -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	_boss_shown = lerpf(_boss_shown, _boss_hp, clampf(delta * 6.0, 0.0, 1.0))
+	_update_build_overlay()
 	if _boss_bar.visible:
 		_boss_bar.queue_redraw()
 	if _synergy.modulate.a > 0.0:
@@ -245,7 +250,7 @@ class PlayerPanel extends Control:
 		draw_rect(Rect2(box_x, y, 22, 22), Color(0.06, 0.08, 0.08, 0.75))
 		draw_rect(Rect2(box_x, y, 22, 22), Color("695953"), false)
 		if not state.active.is_empty():
-			var icon: Texture2D = load(ItemDB.get_item(state.active).icon)
+			var icon: Texture2D = ItemDB.icon(state.active)
 			draw_texture(icon, Vector2(box_x + 11, y + 11) - icon.get_size() * 0.5)
 			var full := int(ItemDB.get_item(state.active).active.charge)
 			var frac := clampf(float(state.active_charge) / full, 0.0, 1.0)
@@ -318,3 +323,26 @@ static func draw_shield(canvas: CanvasItem, at: Vector2) -> void:
 			var ch := row[x]
 			if colors.has(ch):
 				canvas.draw_rect(Rect2(at + Vector2(x, y + 1), Vector2.ONE), colors[ch])
+
+
+## Hold I (or a gamepad's Back button) to see your build without pausing.
+func _update_build_overlay() -> void:
+	var who := -1
+	if Input.is_action_pressed(&"build"):
+		for state in Run.players:
+			if Run.is_local(state) and state.device == -1:
+				who = state.index
+				break
+	for state in Run.players:
+		if who < 0 and Run.is_local(state) and state.device >= 0 and Input.is_joy_button_pressed(state.device, JOY_BUTTON_BACK):
+			who = state.index
+	if who < 0 and Input.is_action_pressed(&"build") and not Run.players.is_empty():
+		who = 0
+	var wanted := who >= 0
+	if wanted and (not _build.visible or _build.state != Run.players[who]):
+		_build.set_state(Run.players[who])
+		_build.position = ((_root.size - BuildPanel.SIZE) * 0.5).round()
+		_build.scale = Vector2(0.9, 0.9)
+		_build.pivot_offset = BuildPanel.SIZE * 0.5
+		create_tween().tween_property(_build, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_build.visible = wanted

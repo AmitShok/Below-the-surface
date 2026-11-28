@@ -17,6 +17,8 @@ var _blocker_shape := CollisionShape2D.new()
 var _knock := Area2D.new()
 var _shown := ""
 var _toast_cooldown := 0.0
+var _icon := Sprite2D.new()
+var _icon_time := 0.0
 
 
 func _ready() -> void:
@@ -48,6 +50,7 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	_toast_cooldown -= delta
 	_refresh()
+	_update_icon(delta)
 	if info.key_locked:
 		for body in _knock.get_overlapping_bodies():
 			if body.is_in_group(&"players"):
@@ -107,3 +110,31 @@ func _refresh() -> void:
 ## World-space centre of the doorway.
 func world_center() -> Vector2:
 	return global_position
+
+
+## Special rooms announce themselves: their icon floats just inside the
+## neighbouring room's doorway (secret rooms only once blown open).
+func _update_icon(delta: float) -> void:
+	var kind := ""
+	if info.kind in ["treasure", "shop", "boss"]:
+		kind = info.kind
+	elif info.kind == "secret" and not info.hidden:
+		kind = "secret"
+	var wanted: bool = kind != "" and room != null and room.get(&"room_type") != kind
+	if wanted and _icon.get_parent() == null:
+		_icon.texture = load("res://assets/art/icons/%s.png" % kind)
+		_icon.material = Fx.unshaded()
+		_icon.z_index = 20
+		_icon.top_level = true
+		add_child(_icon)
+		_icon.scale = Vector2.ZERO
+		create_tween().tween_property(_icon, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_icon.visible = wanted
+	if not wanted:
+		return
+	_icon_time += delta
+	var inward := -Vector2(Geo.OFFSETS[dir])
+	_icon.global_position = (global_position + inward * 17.0 + Vector2(0, sin(_icon_time * 3.0) * 1.5)).round()
+	# Boss icons pulse an ominous red.
+	if kind == "boss":
+		_icon.modulate = Color(1.0, 1.0, 1.0).lerp(Color(2.0, 0.6, 0.6), 0.5 + 0.5 * sin(_icon_time * 4.0))

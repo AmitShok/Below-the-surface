@@ -17,6 +17,7 @@ const KEYS := {
 	&"reload": [KEY_R],
 	&"swap_gun": [KEY_TAB],
 	&"map": [KEY_M],
+	&"build": [KEY_I],
 	&"pause": [KEY_ESCAPE, KEY_P],
 }
 const MOUSE := {

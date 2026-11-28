@@ -1,57 +1,65 @@
 extends CanvasLayer
-## Pause screen: resume / options / quit, plus each player's stats, items
-## and active synergies (so you can read what you've built).
+## Pause screen (world pixels, wood UI): resume / options / quit on the
+## left, the full build on the right (items, guns, synergies, stats -
+## browse with arrows / d-pad / mouse; LB/RB or Q/E switch between players
+## in co-op).
 
 const MENU_SCENE := "res://scenes/main_menu.tscn"
 
 var _root := Control.new()
-var _info := RichTextLabel.new()
+var _dim := ColorRect.new()
+var _buttons := VBoxContainer.new()
+var _panel: BuildPanel
+var _who := Label.new()
+var _player_index := 0
 var _options: OptionsMenu
 
 
 func _ready() -> void:
 	layer = 30
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_root.hide()
+	_dim.color = Color(0.02, 0.03, 0.03, 0.82)
+	_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_dim.visible = false
+	add_child(_dim)
+	_root.visible = false
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
-	var dim := ColorRect.new()
-	dim.color = Color(0.03, 0.04, 0.05, 0.78)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_root.add_child(dim)
-
-	var row := HBoxContainer.new()
-	row.set_anchors_preset(Control.PRESET_FULL_RECT)
-	row.add_theme_constant_override(&"separation", 60)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_root.add_child(row)
-
-	var column := VBoxContainer.new()
-	column.alignment = BoxContainer.ALIGNMENT_CENTER
-	column.add_theme_constant_override(&"separation", 14)
-	row.add_child(column)
-	var title := Label.new()
-	title.text = "PAUSED"
-	title.add_theme_font_size_override(&"font_size", 48)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(title)
-	for entry in [["Resume", _resume], ["Options", _open_options], ["Quit to menu", _quit]]:
-		var button := Button.new()
-		button.text = entry[0]
-		button.custom_minimum_size = Vector2(300, 0)
-		button.pressed.connect(entry[1])
-		column.add_child(button)
-
-	_info.custom_minimum_size = Vector2(520, 460)
-	_info.bbcode_enabled = true
-	_info.fit_content = false
-	_info.add_theme_font_size_override(&"normal_font_size", 18)
-	_info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(_info)
-
+	var title := Wood.label("PAUSED", 16, Wood.GOLD)
+	title.position = Vector2(14, 34)
+	title.size = Vector2(110, 20)
+	_root.add_child(title)
+	_buttons.add_theme_constant_override(&"separation", 4)
+	_buttons.position = Vector2(26, 70)
+	_root.add_child(_buttons)
+	_buttons.add_child(Wood.button("RESUME", _resume, 96))
+	_buttons.add_child(Wood.button("OPTIONS", _open_options, 96))
+	_buttons.add_child(Wood.button("QUIT TO MENU", _quit, 96))
+	var floor_label := Wood.label("", 8, Wood.MUTED)
+	floor_label.name = "Floor"
+	floor_label.position = Vector2(14, 130)
+	floor_label.size = Vector2(120, 30)
+	floor_label.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_root.add_child(floor_label)
+	_panel = BuildPanel.new()
+	_panel.interactive = true
+	_panel.position = Vector2(142, 12)
+	_root.add_child(_panel)
+	_who.position = Vector2(140, 212)
 	_options = OptionsMenu.new()
 	add_child(_options)
-	_options.closed.connect(func() -> void: _root.show())
+	_options.closed.connect(func() -> void:
+		_root.show()
+		_dim.show())
+	get_viewport().size_changed.connect(_fit)
+	_fit()
+
+
+func _fit() -> void:
+	var size := get_viewport().get_visible_rect().size
+	_root.scale = Vector2.ONE * 3.0
+	_root.size = size / 3.0
+	_root.position = ((size - Vector2(384, 216) * 3.0) * 0.5).round()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -59,54 +67,88 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		if _root.visible:
 			_resume()
-		elif not get_tree().paused:
+		elif not get_tree().paused or Net.is_online():
 			_open()
+		return
+	if not _root.visible:
+		return
+	var step := Vector2i.ZERO
+	if event is InputEventKey and event.pressed:
+		match event.physical_keycode:
+			KEY_LEFT:
+				step = Vector2i(-1, 0)
+			KEY_RIGHT:
+				step = Vector2i(1, 0)
+			KEY_UP:
+				step = Vector2i(0, -1)
+			KEY_DOWN:
+				step = Vector2i(0, 1)
+			KEY_Q:
+				_switch_player(-1)
+			KEY_E:
+				_switch_player(1)
+	elif event is InputEventJoypadButton and event.pressed:
+		match event.button_index:
+			JOY_BUTTON_DPAD_LEFT:
+				step = Vector2i(-1, 0)
+			JOY_BUTTON_DPAD_RIGHT:
+				step = Vector2i(1, 0)
+			JOY_BUTTON_LEFT_SHOULDER:
+				_switch_player(-1)
+			JOY_BUTTON_RIGHT_SHOULDER:
+				_switch_player(1)
+	if step != Vector2i.ZERO:
+		_panel.move_selection(step)
+		get_viewport().set_input_as_handled()
+
+
+func _switch_player(step: int) -> void:
+	if Run.players.size() < 2:
+		return
+	_player_index = posmod(_player_index + step, Run.players.size())
+	_panel.set_state(Run.players[_player_index])
+	Sound.play(&"ui_open")
 
 
 func _open() -> void:
-	get_tree().paused = true
-	_refresh_info()
+	# Online the shared world keeps running (only this screen opens).
+	if not Net.is_online():
+		get_tree().paused = true
+	_player_index = 0
+	for state in Run.players:
+		if Run.is_local(state):
+			_player_index = state.index
+			break
+	_panel.set_state(Run.players[_player_index])
+	var floor_label := _root.get_node("Floor") as Label
+	var minutes := int(Run.elapsed) / 60
+	floor_label.text = "FLOOR %d\n%s\n%d:%02d" % [Run.floor_number, String(FloorThemes.get_theme(Run.floor_number).name).to_upper(), minutes, int(Run.elapsed) % 60]
+	if Run.players.size() > 1:
+		floor_label.text += "\nQ/E: OTHER PLAYERS"
 	_root.show()
+	_dim.show()
+	(_buttons.get_child(0) as Control).grab_focus.call_deferred()
+	_root.modulate.a = 0.0
+	create_tween().tween_property(_root, "modulate:a", 1.0, 0.12)
 	Sound.play(&"ui_open")
 
 
 func _resume() -> void:
 	_root.hide()
+	_dim.hide()
 	get_tree().paused = false
 	Sound.play(&"ui_back")
 
 
 func _open_options() -> void:
 	_root.hide()
+	_dim.hide()
 	_options.open()
 
 
 func _quit() -> void:
 	# The floor-start save stays, so Continue resumes this floor.
 	get_tree().paused = false
+	if Net.is_online():
+		Net.leave()
 	SceneFader.change_scene(MENU_SCENE)
-
-
-func _refresh_info() -> void:
-	var text := "[b]FLOOR %d  -  %s[/b]\n\n" % [Run.floor_number, FloorThemes.get_theme(Run.floor_number).name]
-	for state in Run.players:
-		var who := CharacterDB.get_character(state.character)
-		text += "[color=#%s][b]%s %s[/b][/color]\n" % [Color(who.color).to_html(false), who.name, who.title]
-		text += "Damage x%.2f   Fire rate x%.2f   Speed %d   Luck %.1f\n" % [state.stat(Stats.Stat.DAMAGE), state.stat(Stats.Stat.FIRE_RATE), roundi(state.stat(Stats.Stat.MOVE_SPEED)), state.stat(Stats.Stat.LUCK)]
-		text += "Range x%.2f   Shot speed x%.2f   Crit %d%%   Kills %d\n" % [state.stat(Stats.Stat.RANGE), state.stat(Stats.Stat.SHOT_SPEED), roundi(state.stat(Stats.Stat.CRIT_CHANCE) * 100.0), state.kills]
-		var names := []
-		for id in state.items:
-			var item := ItemDB.get_item(id)
-			names.append("[color=#%s]%s[/color]" % [ItemDB.QUALITY_COLORS[int(item.quality)].to_html(false), item.name])
-		text += "Items: " + (", ".join(names) if not names.is_empty() else "none") + "\n"
-		var guns := []
-		for gun in state.guns:
-			guns.append(GunDB.get_gun(gun.id).name)
-		text += "Guns: " + ", ".join(guns) + "\n"
-		if not state.synergies.is_empty():
-			var syn := []
-			for id in state.synergies:
-				syn.append(SynergyDB.SYNERGIES[id].name)
-			text += "[color=#ffe18d]Synergies: " + ", ".join(syn) + "[/color]\n"
-		text += "\n"
-	_info.text = text

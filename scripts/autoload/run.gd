@@ -19,6 +19,7 @@ var outcome := ""
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
+	ItemDB.warm_icons()
 
 
 ## Static caches hold textures/materials; drop them on quit so Godot
@@ -26,6 +27,8 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	players.clear()
 	Room._wall_cache.clear()
+	ItemDB._icons.clear()
+	GunDB._icons.clear()
 	Room._floor_cache.clear()
 	SpriteSheetUtil._strip_cache.clear()
 	Fx._debris.clear()

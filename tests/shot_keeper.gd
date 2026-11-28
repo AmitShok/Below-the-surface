@@ -59,6 +59,16 @@ func _ready() -> void:
 				if map.rooms[cell].type == want:
 					target = cell
 					break
+		"near", "pause":
+			# A cleared room next to a special room (door icon in view).
+			var kind: String = args.get("kind", "treasure")
+			for cell in map.rooms:
+				for dir in 4:
+					var other: Vector2i = cell + Geo.OFFSETS[dir]
+					if map.rooms.has(other) and map.rooms[other].type == kind and map.rooms[cell].type != kind:
+						target = cell
+			if target != FloorMap.START:
+				map.rooms[target].cleared = true
 	if target != FloorMap.START:
 		for door in map.doors.values():
 			door.key_locked = false
@@ -68,6 +78,14 @@ func _ready() -> void:
 	if args.has("fire"):
 		Input.action_press(&"shoot")
 		await _frames(int(args.get("fire", "20")))
+	if args.has("build"):
+		Input.action_press(&"build")
+		await _frames(15)
+	if scenario == "pause":
+		for child in game.get_children():
+			if child.has_method(&"_open") and child.get_script().resource_path.ends_with("pause_menu.gd"):
+				child.call(&"_open")
+		await _frames(20)
 	_save()
 
 

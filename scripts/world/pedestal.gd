@@ -93,7 +93,7 @@ func _refresh() -> void:
 	var color := Color.WHITE
 	match content_type:
 		"item":
-			_icon.texture = load(ItemDB.get_item(content_id).icon)
+			_icon.texture = ItemDB.icon(content_id)
 			color = ItemDB.QUALITY_COLORS[int(ItemDB.get_item(content_id).quality)]
 		"gun":
 			_icon.texture = GunDB.icon(content_id)
@@ -187,7 +187,7 @@ static func grant(player: Node2D, type: String, id: StringName, cost: int, icon:
 			dropped = state.add_item(id)
 			Sound.play(&"item_pick")
 			Events.item_banner.emit(item.name, item.desc, int(item.quality))
-			player.call(&"celebrate", icon if icon else load(item.icon))
+			player.call(&"celebrate", icon if icon else ItemDB.icon(id))
 		"gun":
 			var gun := GunDB.get_gun(id)
 			state.add_gun(id)
