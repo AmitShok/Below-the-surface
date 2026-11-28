@@ -27,7 +27,7 @@ func _ready() -> void:
 	add_child(_view)
 	_install_menu_cursor()
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
-	Events.enemy_hit.connect(func(_enemy: Node2D, is_crit: bool) -> void: _view.show_hit(is_crit))
+	Fx.link(self, Events.enemy_hit, func(_enemy: Node2D, is_crit: bool) -> void: _view.show_hit(is_crit))
 
 
 func _exit_tree() -> void:

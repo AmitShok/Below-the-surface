@@ -23,6 +23,9 @@ var _kick_velocity := Vector2.ZERO
 var _time := 0.0
 var _noise := FastNoiseLite.new()
 var _slide: Tween
+var _base_zoom := Vector2.ZERO
+var _punch := 0.0
+var _punch_velocity := 0.0
 
 
 func _ready() -> void:
@@ -31,6 +34,7 @@ func _ready() -> void:
 	_noise.seed = randi()
 	Events.screen_shake.connect(add_trauma)
 	Events.camera_kick.connect(add_kick)
+	Events.camera_punch.connect(punch)
 
 
 func add_trauma(amount: float) -> void:
@@ -92,3 +96,18 @@ func add_room_mask() -> void:
 		block.material = Fx.unshaded()
 		mask.add_child(block)
 	add_child(mask)
+
+
+## Zoom-in punch that springs back (last kill, item pickups).
+func punch(amount: float) -> void:
+	_punch = maxf(_punch, amount * float(Settings.value(&"shake_strength")))
+	_punch_velocity = 0.0
+
+
+func _physics_process(delta: float) -> void:
+	if _base_zoom == Vector2.ZERO:
+		_base_zoom = zoom
+	var force := -320.0 * _punch - 20.0 * _punch_velocity
+	_punch_velocity += force * delta
+	_punch += _punch_velocity * delta
+	zoom = _base_zoom * (1.0 + _punch)

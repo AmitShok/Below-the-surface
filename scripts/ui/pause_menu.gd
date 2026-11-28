@@ -10,7 +10,6 @@ var _root := Control.new()
 var _dim := ColorRect.new()
 var _buttons := VBoxContainer.new()
 var _panel: BuildPanel
-var _who := Label.new()
 var _player_index := 0
 var _options: OptionsMenu
 
@@ -45,7 +44,6 @@ func _ready() -> void:
 	_panel.interactive = true
 	_panel.position = Vector2(142, 12)
 	_root.add_child(_panel)
-	_who.position = Vector2(140, 212)
 	_options = OptionsMenu.new()
 	add_child(_options)
 	_options.closed.connect(func() -> void:

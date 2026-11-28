@@ -25,6 +25,7 @@ var map: FloorMap
 var theme: Dictionary
 var players: Array[Player] = []
 var hud: Node
+var juice: Juice
 ## True once rooms + players exist (network messages wait for this).
 var net_ready := false
 
@@ -167,9 +168,23 @@ func _build_view() -> void:
 	overlay.material = _overlay
 	overlay_layer.add_child(overlay)
 	add_child(overlay_layer)
-	Events.player_hurt.connect(func(_p: Node2D) -> void:
+	Fx.link(self, Events.player_hurt, func(_p: Node2D) -> void:
 		var tween := create_tween()
 		tween.tween_method(func(v: float) -> void: _overlay.set_shader_parameter(&"damage", v), 1.0, 0.0, 0.4))
+	# White flash (item pickups, last kills).
+	var flash := ColorRect.new()
+	flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flash.color = Color(1, 1, 1, 0)
+	overlay_layer.add_child(flash)
+	Fx.link(self, Events.screen_flash, func(amount: float) -> void:
+		flash.color.a = clampf(amount, 0.0, 0.8)
+		var tween := flash.create_tween()
+		tween.set_ignore_time_scale(true)
+		tween.tween_property(flash, "color:a", 0.0, 0.25))
+	juice = Juice.new()
+	juice.game = self
+	add_child(juice)
 
 	hud = load("res://scripts/ui/hud.gd").new()
 	hud.set(&"game", self)
@@ -483,6 +498,8 @@ func net_player_event(index: int, kind: String, data: Dictionary) -> void:
 	var player := _player(index)
 	if player and not player.is_local:
 		player.remote_event(kind, data)
+		if kind == "hurt" and juice:
+			juice.mark_hurt(player.cell)
 
 
 func net_shot(index: int, data: Dictionary) -> void:

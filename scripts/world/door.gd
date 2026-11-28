@@ -17,7 +17,7 @@ var _blocker_shape := CollisionShape2D.new()
 var _knock := Area2D.new()
 var _shown := ""
 var _toast_cooldown := 0.0
-var _icon := Sprite2D.new()
+var _icon: Sprite2D
 var _icon_time := 0.0
 
 
@@ -121,7 +121,8 @@ func _update_icon(delta: float) -> void:
 	elif info.kind == "secret" and not info.hidden:
 		kind = "secret"
 	var wanted: bool = kind != "" and room != null and room.get(&"room_type") != kind
-	if wanted and _icon.get_parent() == null:
+	if wanted and _icon == null:
+		_icon = Sprite2D.new()
 		_icon.texture = load("res://assets/art/icons/%s.png" % kind)
 		_icon.material = Fx.unshaded()
 		_icon.z_index = 20
@@ -129,7 +130,8 @@ func _update_icon(delta: float) -> void:
 		add_child(_icon)
 		_icon.scale = Vector2.ZERO
 		create_tween().tween_property(_icon, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_icon.visible = wanted
+	if _icon:
+		_icon.visible = wanted
 	if not wanted:
 		return
 	_icon_time += delta

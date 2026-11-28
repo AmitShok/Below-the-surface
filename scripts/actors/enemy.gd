@@ -100,6 +100,9 @@ func _ready() -> void:
 	var target := Vector2.ONE * (1.25 if def.get("big", false) else 1.0)
 	create_tween().tween_property(_body, "scale", target, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	Fx.poof(global_position + Vector2(0, -6), Color(1, 1, 1, 0.8))
+	Fx.summon_ring(global_position, ACTIVATE_DELAY)
+	_body.modulate.a = 0.0
+	create_tween().tween_property(_body, "modulate:a", 1.0, ACTIVATE_DELAY * 0.8)
 
 
 func can_be_hit() -> bool:
@@ -483,6 +486,7 @@ func _death_fx() -> void:
 	Events.hit_stop(0.03)
 	Events.screen_shake.emit(0.12)
 	Fx.poof(global_position + Vector2(0, -6))
+	Fx.light_flash(global_position + Vector2(0, -6), 0.4, Color(1.0, 0.5, 0.4), 0.25)
 	Fx.gibs(global_position + Vector2(0, -6), Color(1.6, 1.4, 1.4), 6)
 	Events.enemy_killed.emit(self)
 	died.emit(self)

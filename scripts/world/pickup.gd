@@ -95,6 +95,7 @@ func _physics_process(delta: float) -> void:
 		_sprite.position.y = -6.0 + sin(_time * 4.0) * 1.0
 	if not collectable or _grace > 0.0:
 		return
+	_magnet(delta)
 	for body in get_overlapping_bodies():
 		if body.is_in_group(&"players") and body.call(&"is_alive") and body.get(&"is_local"):
 			var state: PlayerState = body.get(&"state")
@@ -167,3 +168,22 @@ func _collect_fx() -> void:
 	tween.tween_property(_sprite, "scale", Vector2(1.6, 0.4), 0.18)
 	tween.tween_property(_sprite, "modulate:a", 0.0, 0.18)
 	tween.chain().tween_callback(queue_free)
+
+
+## Coins and ammo get pulled to a nearby player (on their own machine).
+func _magnet(delta: float) -> void:
+	if not (kind.begins_with("coin") or kind == "ammo"):
+		return
+	var best: Node2D = null
+	var best_d := 34.0
+	for node in get_tree().get_nodes_in_group(&"players"):
+		var player := node as Node2D
+		if not player.get(&"is_local") or not player.call(&"is_alive"):
+			continue
+		var d := global_position.distance_to(player.global_position)
+		if d < best_d:
+			best_d = d
+			best = player
+	if best:
+		var pull := clampf((34.0 - best_d) * 9.0, 40.0, 260.0)
+		global_position = global_position.move_toward(best.global_position + Vector2(0, -2), pull * delta)

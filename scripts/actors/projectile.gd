@@ -27,6 +27,11 @@ var size := 1.0
 var is_split := false
 ## A replay of another machine's shot: visuals only, never damages.
 var cosmetic := false
+## Tesla Link (Isaac's Technology Zero): the one arc this bullet made when
+## it was fired, to the previous bullet still in flight. Never re-made.
+var link_target: Projectile
+
+static var _last_fired := {}   # shooter -> last bullet
 
 var velocity := Vector2.ZERO
 var _hit: Dictionary = {}
@@ -38,6 +43,7 @@ var _trail_timer := 0.0
 
 func _ready() -> void:
 	add_to_group(&"player_bullets")
+	_link_up()
 	collision_layer = 8          # player_shots
 	collision_mask = 4           # enemies
 	monitorable = false
@@ -76,6 +82,7 @@ func _physics_process(delta: float) -> void:
 			collider.take_hit(damage)
 		if bounce > 0:
 			bounce -= 1
+			link_target = null  # Tech Zero: a bounce breaks the link for good
 			global_position = hit.position + hit.normal * 1.5
 			velocity = velocity.bounce(hit.normal) * RICOCHET_SPEED_KEEP
 			rotation = velocity.angle()
@@ -174,3 +181,17 @@ func _finish(do_explode: bool) -> void:
 		Fx.spark(global_position, _tint)
 	set_deferred(&"monitoring", false)
 	queue_free()
+
+
+## Tesla Link: on firing, arc to the shooter's previous bullet (if it's
+## still flying). One connection per bullet, like Technology Zero; later
+## bullets can still connect to this one.
+func _link_up() -> void:
+	if shooter == null or not is_instance_valid(shooter) or not shooter.has_method(&"stat"):
+		return
+	if float(shooter.call(&"stat", Stats.Stat.LINKS)) <= 0.0:
+		return
+	var last = _last_fired.get(shooter)
+	if last != null and is_instance_valid(last) and not last._spent:
+		link_target = last
+	_last_fired[shooter] = self

@@ -28,6 +28,7 @@ func _exit_tree() -> void:
 	players.clear()
 	Room._wall_cache.clear()
 	ItemDB._icons.clear()
+	Projectile._last_fired.clear()
 	GunDB._icons.clear()
 	Room._floor_cache.clear()
 	SpriteSheetUtil._strip_cache.clear()

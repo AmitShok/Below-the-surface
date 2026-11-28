@@ -54,6 +54,7 @@ var _light := PointLight2D.new()
 var _aim_arrow := Sprite2D.new()
 var _tag := Polygon2D.new()
 var _reload_bar := Node2D.new()
+var _muzzle_light := PointLight2D.new()
 var _bar_flash := 0.0
 var _was_reloading := false
 var _frames: Array = []        # [dir][row] -> AtlasTexture
@@ -136,12 +137,21 @@ func _ready() -> void:
 	gun.position = Vector2(0, -6)
 	_hop.add_child(gun)
 	gun.setup(self, state)
+	gun.fired.connect(func() -> void:
+		_muzzle_light.energy = 1.8
+		_muzzle_light.global_position = gun.muzzle_position())
 
 	_light.texture = _light_texture()
 	_light.energy = 1.1
 	_light.color = Color(1.0, 0.9, 0.75)
 	_light.position = Vector2(0, -6)
 	add_child(_light)
+	# Muzzle flash light: every shot lights up the gloom for an instant.
+	_muzzle_light.texture = _light_texture()
+	_muzzle_light.texture_scale = 0.35
+	_muzzle_light.color = Color(1.0, 0.8, 0.5)
+	_muzzle_light.energy = 0.0
+	add_child(_muzzle_light)
 
 	# Gamepad players get an aim arrow (there's no mouse crosshair for them).
 	_aim_arrow.texture = AIM_ARROW
@@ -589,6 +599,7 @@ func _process(delta: float) -> void:
 		_bar_flash = 0.2
 	_was_reloading = reloading
 	_bar_flash = maxf(0.0, _bar_flash - delta)
+	_muzzle_light.energy = maxf(0.0, _muzzle_light.energy - delta * 14.0)
 	_reload_bar.queue_redraw()
 	if _iframes > 0.0 and _roll_left <= 0.0 and not _dead:
 		_sprite.visible = int(_iframes * 20.0) % 2 == 0

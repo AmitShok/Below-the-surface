@@ -76,6 +76,7 @@ static func explosion(at: Vector2, radius: float) -> void:
 	var boom := one_shot(EXPLOSION, Vector2i(40, 40), 22.0, at, Color(1.6, 1.3, 1.0))
 	boom.scale = Vector2.ONE * clampf(radius / 18.0, 0.6, 2.5)
 	boom.z_index = 6
+	light_flash(at, clampf(radius / 30.0, 0.5, 2.0), Color(1.0, 0.7, 0.4), 0.35)
 	var ring := one_shot(SHOCKWAVE, Vector2i(40, 40), 24.0, at, Color(1.4, 1.2, 1.0, 0.8))
 	ring.scale = Vector2.ONE * clampf(radius / 18.0, 0.5, 3.0)
 	for i in 4:
@@ -137,3 +138,47 @@ static func flash_ring(at: Vector2, radius: float, tint := Color(2, 2, 2.4)) -> 
 	ring.scale = Vector2.ONE * 0.5
 	ring.z_index = 8
 	ring.create_tween().tween_property(ring, "scale", Vector2.ONE * radius / 20.0, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+## A short burst of real light (lights up dark floors: explosions, deaths).
+static func light_flash(at: Vector2, radius_scale: float, color: Color, duration: float) -> void:
+	var light := PointLight2D.new()
+	light.texture = Player._light_texture()
+	light.texture_scale = radius_scale
+	light.color = color
+	light.energy = 2.2
+	layer().add_child(light)
+	light.global_position = at
+	var tween := light.create_tween()
+	tween.tween_property(light, "energy", 0.0, duration).set_ease(Tween.EASE_OUT)
+	tween.tween_callback(light.queue_free)
+
+
+## A pulsing summoning ring on the floor while a monster materialises.
+static func summon_ring(at: Vector2, duration: float, color := Color(2.0, 0.4, 0.5)) -> void:
+	var ring := Line2D.new()
+	ring.width = 1.0
+	ring.default_color = color
+	ring.material = unshaded()
+	ring.z_index = -8
+	for i in 17:
+		var angle := TAU * i / 16.0
+		ring.add_point(Vector2(cos(angle) * 8.0, sin(angle) * 4.0))
+	layer().add_child(ring)
+	ring.global_position = at
+	ring.scale = Vector2.ONE * 1.8
+	var tween := ring.create_tween()
+	tween.tween_property(ring, "scale", Vector2.ONE * 0.6, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.parallel().tween_property(ring, "rotation", 1.5, duration)
+	tween.tween_property(ring, "modulate:a", 0.0, 0.1)
+	tween.tween_callback(ring.queue_free)
+
+
+## Connects `callable` to a long-lived signal (autoloads: Events, Net,
+## Settings) and disconnects it when `owner` leaves the tree. Lambdas are
+## not auto-disconnected like methods, so scene nodes must use this.
+static func link(owner: Node, sig: Signal, callable: Callable) -> void:
+	sig.connect(callable)
+	owner.tree_exiting.connect(func() -> void:
+		if sig.is_connected(callable):
+			sig.disconnect(callable), CONNECT_ONE_SHOT)

@@ -327,7 +327,7 @@ func _color(grid: GridContainer, text: String, key: StringName) -> void:
 		picker.color = current
 		for i in swatches.size():
 			swatches[i].modulate = Color.WHITE if SWATCHES[i].is_equal_approx(current) else Color(1, 1, 1, 0.55))
-	Settings.changed.connect(func(changed_key: StringName) -> void:
+	Fx.link(self, Settings.changed, func(changed_key: StringName) -> void:
 		if changed_key == key:
 			_refresh_all())
 

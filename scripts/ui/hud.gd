@@ -36,6 +36,11 @@ var _boss_face := TextureRect.new()
 var _boss_intro := Label.new()
 var _time := 0.0
 var _build: BuildPanel
+var _combo := Control.new()
+var _combo_count := 0
+var _combo_left := 0.0
+var _combo_pop := 0.0
+var _callout := Label.new()
 
 
 ## Text with a 1px ink outline (bitmap fonts have no vector outline).
@@ -83,6 +88,17 @@ func _ready() -> void:
 	_floor_sub.add_theme_color_override(&"font_color", Color("b3957f"))
 	_boss_face.modulate.a = 0.0
 	_root.add_child(_boss_face)
+	_combo.draw.connect(_draw_combo)
+	_combo.size = Vector2(70, 22)
+	_root.add_child(_combo)
+	_callout.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_callout.add_theme_font_size_override(&"font_size", 24)
+	_callout.add_theme_constant_override(&"shadow_offset_x", 3)
+	_callout.add_theme_constant_override(&"shadow_offset_y", 3)
+	_callout.add_theme_color_override(&"font_shadow_color", INK)
+	_callout.modulate.a = 0.0
+	_callout.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_callout)
 	_build = BuildPanel.new()
 	_build.visible = false
 	_root.add_child(_build)
@@ -90,10 +106,12 @@ func _ready() -> void:
 	Events.item_banner.connect(_on_item_banner)
 	Events.synergy.connect(_on_synergy)
 	Events.toast.connect(_on_toast)
+	Events.combo.connect(_on_combo)
+	Events.callout.connect(_on_callout)
 	Events.boss_spawned.connect(_on_boss_spawned)
-	Events.boss_health_changed.connect(func(current: float, maximum: float) -> void:
+	Fx.link(self, Events.boss_health_changed, func(current: float, maximum: float) -> void:
 		_boss_hp = current / maxf(maximum, 1.0))
-	Events.boss_died.connect(func(_b: Node2D) -> void:
+	Fx.link(self, Events.boss_died, func(_b: Node2D) -> void:
 		var tween := create_tween()
 		tween.tween_interval(0.8)
 		tween.tween_callback(func() -> void: _boss_bar.visible = false))
@@ -141,6 +159,10 @@ func _layout() -> void:
 	_boss_intro.position = Vector2(0, h * 0.5 + 24)
 	_boss_intro.size = Vector2(w, 20)
 	_boss_face.position = Vector2(w * 0.5 - 19, h * 0.5 - 22)
+	_callout.position = Vector2(0, h * 0.5 - 60)
+	_callout.size = Vector2(w, 30)
+	if _minimap:
+		_combo.position = _minimap.home + Vector2(_minimap.size.x - 70, _minimap.size.y + 3)
 
 
 func _process(delta: float) -> void:
@@ -149,6 +171,7 @@ func _process(delta: float) -> void:
 	_update_build_overlay()
 	if _boss_bar.visible:
 		_boss_bar.queue_redraw()
+	_combo.queue_redraw()
 	if _synergy.modulate.a > 0.0:
 		_synergy.add_theme_color_override(&"font_color", Color.from_hsv(fmod(_time * 1.5, 1.0), 0.55, 1.0))
 	for panel in _panels:
@@ -223,9 +246,32 @@ class PlayerPanel extends Control:
 	var index := 0
 	var coop := false
 	var right_aligned := false
+	# Juice: counters pop when they change, hearts shake when you're hit.
+	var _last := {}
+	var _pop := {}
+	var _shake := 0.0
+	var _time := 0.0
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _process(delta: float) -> void:
+		_time += delta
+		_shake = maxf(0.0, _shake - delta)
+		for key in _pop.keys():
+			_pop[key] = maxf(0.0, _pop[key] - delta)
+		if state == null:
+			return
+		for key in ["coins", "bombs", "keys", "hp", "armor"]:
+			var value: int = state.get(key)
+			if _last.has(key) and value != _last[key]:
+				_pop[key] = 0.35
+				if (key == "hp" or key == "armor") and value < _last[key]:
+					_shake = 0.4
+			_last[key] = value
+
+	func _popped(key: String) -> float:
+		return float(_pop.get(key, 0.0)) / 0.35
 
 	## x positions mirror for panels on the right side of the screen.
 	func _x(x: float, width := 0.0) -> float:
@@ -259,8 +305,15 @@ class PlayerPanel extends Control:
 		# Hearts (half-heart units), 6 per row, then armor.
 		var containers := state.max_hp / 2
 		var hx := 26.0
+		var jolt := Vector2(randf_range(-1, 1), randf_range(-1, 1)).round() * ceilf(_shake * 4.0) if _shake > 0.0 else Vector2.ZERO
+		var heal_pop := _popped("hp") if _shake <= 0.0 else 0.0
 		for i in containers + state.armor:
-			var pos := Vector2(_x(hx + (i % 6) * 12, 16), y + (i / 6) * 11 - 2)
+			var pos := Vector2(_x(hx + (i % 6) * 12, 16), y + (i / 6) * 11 - 2) + jolt
+			# A healing ripple runs along the hearts.
+			pos.y -= roundf(maxf(0.0, sin(heal_pop * PI * 2.0 - i * 0.6)) * 2.0 * heal_pop)
+			# Last heart throbs when you're on half a heart.
+			if state.hp <= 1 and i == 0:
+				pos.y -= 1.0 if int(_time * 4.0) % 2 == 0 else 0.0
 			if i < containers:
 				var fill := clampi(state.hp - i * 2, 0, 2)
 				var frame: int = [0, 2, 4][fill]
@@ -269,9 +322,9 @@ class PlayerPanel extends Control:
 				Hud.draw_shield(self, pos + Vector2(3, 2))
 		# Consumables.
 		var row := y + (26.0 if containers + state.armor <= 6 else 30.0)
-		_counter(font, Hud.COIN, state.coins, 0.0, row + 1)
-		_counter(font, Hud.BOMB, state.bombs, 30.0, row - 2)
-		_counter(font, Hud.KEY, state.keys, 62.0, row + 1)
+		_counter(font, Hud.COIN, state.coins, 0.0, row + 1, "coins")
+		_counter(font, Hud.BOMB, state.bombs, 30.0, row - 2, "bombs")
+		_counter(font, Hud.KEY, state.keys, 62.0, row + 1, "keys")
 		# Gun.
 		var gun := state.current_gun()
 		if gun.is_empty():
@@ -286,7 +339,17 @@ class PlayerPanel extends Control:
 		if int(def.ammo) > 0:
 			text += " / %d" % int(gun.ammo)
 		var text_w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-		Hud.outlined(self, font, Vector2(_x(gx + 7, text_w), gun_y + 7), text, 8, Hud.TEXT)
+		# Low ammo blinks red; an empty, unreloadable gun says so.
+		var mag_size := maxi(1, roundi(float(def.mag) * state.stat(Stats.Stat.MAG_SIZE)))
+		var low := int(gun.mag) <= maxi(1, mag_size / 4)
+		var ammo_color := Hud.TEXT
+		if low and int(_time * 6.0) % 2 == 0:
+			ammo_color = Color("ef5f5f")
+		Hud.outlined(self, font, Vector2(_x(gx + 7, text_w), gun_y + 7), text, 8, ammo_color)
+		if int(gun.mag) == 0 and int(def.ammo) > 0 and int(gun.ammo) == 0 and int(_time * 3.0) % 2 == 0:
+			var empty := "EMPTY"
+			var empty_w := font.get_string_size(empty, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+			Hud.outlined(self, font, Vector2(_x(gx + 12 + text_w, empty_w), gun_y + 7), empty, 8, Color("ef5f5f"))
 		if int(def.ammo) == 0:
 			draw_texture(Hud.INFINITY, Vector2(_x(gx + 9 + text_w, 8), gun_y + 1))
 		if state.guns.size() > 1:
@@ -294,12 +357,15 @@ class PlayerPanel extends Control:
 			var slot_w := font.get_string_size(slot, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 			Hud.outlined(self, font, Vector2(_x(0.0, slot_w), gun_y + 18), slot, 8, Color("8e7c73"))
 
-	func _counter(font: Font, icon: Texture2D, value: int, x: float, y: float) -> void:
+	func _counter(font: Font, icon: Texture2D, value: int, x: float, y: float, key: String) -> void:
 		var text := "%02d" % value
 		var icon_w := icon.get_width()
-		draw_texture(icon, Vector2(_x(x, icon_w), y))
+		var pop := _popped(key)
+		var lift := roundf(sin(pop * PI) * 3.0)
+		draw_texture(icon, Vector2(_x(x, icon_w), y - lift))
 		var text_w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-		Hud.outlined(self, font, Vector2(_x(x + icon_w + 2, text_w), y + 7), text, 8, Hud.TEXT)
+		var color := Hud.TEXT.lerp(Color("ffe18d"), pop)
+		Hud.outlined(self, font, Vector2(_x(x + icon_w + 2, text_w), y + 7 - lift), text, 8, color)
 
 
 ## A small steel shield (one armor piece), drawn pixel by pixel.
@@ -346,3 +412,42 @@ func _update_build_overlay() -> void:
 		_build.pivot_offset = BuildPanel.SIZE * 0.5
 		create_tween().tween_property(_build, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_build.visible = wanted
+
+
+# --- Combo meter & callouts ----------------------------------------------------------
+
+func _on_combo(count: int, left: float) -> void:
+	if count > _combo_count:
+		_combo_pop = 1.0
+	_combo_count = count
+	_combo_left = left
+
+
+func _draw_combo() -> void:
+	if _combo_count < 2:
+		return
+	_combo_pop = maxf(0.0, _combo_pop - get_process_delta_time() * 4.0)
+	var font := _combo.get_theme_default_font()
+	var tier := clampi(_combo_count / 5, 0, 4)
+	var color: Color = [Color("f2eaf1"), Color("a8e070"), Color("79b8ce"), Color("ffcb8d"), Color("e0394c")][tier]
+	var size := 16 if _combo_count < 10 else 24
+	var lift := roundf(_combo_pop * 3.0)
+	outlined(_combo, font, Vector2(0, 14 - lift), "x%d" % _combo_count, size, color, HORIZONTAL_ALIGNMENT_RIGHT, 70)
+	outlined(_combo, font, Vector2(0, 21), "COMBO", 8, Color(color, 0.8), HORIZONTAL_ALIGNMENT_RIGHT, 70)
+	# Draining timer bar.
+	_combo.draw_rect(Rect2(20, 23, 50, 2), INK)
+	_combo.draw_rect(Rect2(20, 23, 50 * _combo_left, 2), color)
+
+
+func _on_callout(text: String, color: Color) -> void:
+	_callout.text = text
+	_callout.add_theme_color_override(&"font_color", color)
+	_callout.pivot_offset = _callout.size * 0.5
+	_callout.scale = Vector2(2.0, 2.0)
+	_callout.rotation = randf_range(-0.08, 0.08)
+	_callout.modulate.a = 1.0
+	var tween := _callout.create_tween()
+	tween.set_ignore_time_scale(true)
+	tween.tween_property(_callout, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_interval(0.6)
+	tween.tween_property(_callout, "modulate:a", 0.0, 0.4)

@@ -6,7 +6,7 @@ extends CanvasLayer
 
 
 func _ready() -> void:
-	Settings.changed.connect(func(_key: StringName) -> void: _apply())
+	Fx.link(self, Settings.changed, func(_key: StringName) -> void: _apply())
 	_apply()
 
 

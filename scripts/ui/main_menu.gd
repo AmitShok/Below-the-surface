@@ -60,11 +60,11 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_fit)
 	_fit()
 	Net.lobby_changed.connect(_refresh_lobby)
-	Net.connected.connect(func() -> void: _online_status.text = "CONNECTED!")
-	Net.connection_failed.connect(func(reason: String) -> void:
+	Fx.link(self, Net.connected, func() -> void: _online_status.text = "CONNECTED!")
+	Fx.link(self, Net.connection_failed, func(reason: String) -> void:
 		_online_status.text = reason.to_upper()
 		_show_screen(_online_screen))
-	Net.disconnected.connect(func(reason: String) -> void:
+	Fx.link(self, Net.disconnected, func(reason: String) -> void:
 		_online_status.text = reason.to_upper()
 		_show_screen(_online_screen))
 	Sound.play_music(&"menu")
