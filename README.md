@@ -90,7 +90,8 @@ Both modes follow the same rules:
   - A walk cycle driven by distance travelled, so feet never slide.
   - Facing hysteresis, so aiming near a diagonal doesn't flicker.
   - A lean into movement.
-  - A dodge roll that hops in an arc with a tilt, afterimages and a squashy landing.
+  - A real dodge roll: a crouch, then hand-drawn tumble frames (each hero curls into a ball in their own colours; the cap and belt travel round it - nothing is rotated), skips and dust, then a squashy landing.
+  - Mechanical reloads per gun type (`scripts/actors/reload_anim.gd`): magazines drop out and slide in, revolver casings eject and rounds click in one by one, shotguns break open, bolts and rockets slide in, wands gather motes of light, power cells eject glowing, the flamethrower vents. A reload bar over the head flashes when ready.
   - An arms-up pose when picking up items.
 
 ## Project layout
@@ -102,7 +103,7 @@ scripts/world/     Game (floor controller + net handlers), FloorMap (generation)
 scripts/actors/    Player, PlayerInput, Gun, Projectile, EnemyBullet, Enemy, Boss, Bomb, Explosion, Hazard, Orbital, Familiar, ActiveItems
 scripts/fx/        Fx spawners, DamageNumber, ChainLightning, SpriteSheetUtil
 scripts/ui/        HUD, Minimap, MainMenu (title, hero select, couch + online lobbies), HeroCard, Wood (UI kit), PauseMenu, EndScreen, OptionsMenu, Reticle, CRT
-art_src/           Aseprite sources + builders (build_guns.lua, build_props.lua, ninja_lib.lua, build_font.gd)
+art_src/           Aseprite sources + builders (build_guns.lua, build_props.lua, build_roll.lua, ninja_lib.lua, build_font.gd)
 tests/             Headless tests, two-process online test, screenshot harness
 ```
 

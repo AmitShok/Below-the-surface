@@ -26,12 +26,16 @@ var _holder := Node2D.new()
 var _muzzle := Vector2.ZERO
 var _kick_tween: Tween
 var _trigger_was_down := false
+var _anim: ReloadAnim
+var _anim_left := 0.0
+var _anim_total := 1.0
 
 
 func _ready() -> void:
 	add_child(_holder)
 	_holder.add_child(_sprite)
 	_sprite.z_index = 1
+	_anim = ReloadAnim.new(self, _holder, _sprite)
 
 
 func setup(owner_player: Node2D, player_state: PlayerState) -> void:
@@ -47,6 +51,9 @@ func _sync() -> void:
 		return
 	if gun.id != _gun_id:
 		_gun_id = gun.id
+		if _anim:
+			_anim.stop()
+		_anim_left = 0.0
 		_reload_left = 0.0
 		var data := GunDB.get_gun(_gun_id)
 		_sprite.texture = GunDB.icon(_gun_id)
@@ -195,10 +202,26 @@ func _start_reload(gun: Dictionary) -> void:
 	_reload_left = _reload_total
 	Sound.play(&"reload_out", global_position)
 	reload_started.emit(_reload_total)
-	# Spin the gun once while reloading (Gungeon style).
-	var tween := create_tween()
-	tween.tween_property(_holder, "rotation", -TAU, _reload_total * 0.8).from(0.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.tween_callback(func() -> void: _holder.rotation = 0.0)
+	play_reload_anim(_gun_id, _reload_total)
+	Net.player_event(state.index, "reload", { "gun": String(_gun_id), "time": _reload_total })
+
+
+## Plays the mechanical reload for `gun_id` over `duration` seconds (also
+## used to mirror a partner's reload online).
+func play_reload_anim(gun_id: StringName, duration: float) -> void:
+	if _kick_tween:
+		_kick_tween.kill()
+	_anim_total = maxf(0.05, duration)
+	_anim_left = _anim_total
+	_anim.start(gun_id, Vector2(HOLD_DISTANCE, 0))
+
+
+func _process(delta: float) -> void:
+	if _anim and _anim.active:
+		_anim_left -= delta
+		_anim.update(clampf(1.0 - _anim_left / _anim_total, 0.0, 1.0), delta)
+		if _anim_left <= 0.0:
+			_anim.finish()
 
 
 func _finish_reload(gun: Dictionary) -> void:
@@ -212,7 +235,8 @@ func _finish_reload(gun: Dictionary) -> void:
 		var take := mini(need, int(gun.ammo))
 		gun.mag += take
 		gun.ammo -= take
-	Sound.play(&"reload_in", global_position)
+	if _anim.active:
+		_anim.finish()
 	reloaded.emit()
 	state.changed.emit()
 
@@ -220,7 +244,8 @@ func _finish_reload(gun: Dictionary) -> void:
 ## Cancels any reload (gun swaps).
 func cancel_reload() -> void:
 	_reload_left = 0.0
-	_holder.rotation = 0.0
+	_anim_left = 0.0
+	_anim.stop()
 
 
 ## Online: replay another machine's volley as cosmetic bullets (they look
@@ -250,3 +275,10 @@ func remote_fire(data: Dictionary) -> void:
 	_kick()
 	Sound.play(StringName(data.sound), origin)
 	Fx.muzzle_flare(origin, float(data.aim))
+
+
+## 0..1 while a reload animation plays, -1 otherwise (drives the reload bar).
+func reload_anim_progress() -> float:
+	if _anim == null or not _anim.active:
+		return -1.0
+	return clampf(1.0 - _anim_left / _anim_total, 0.0, 1.0)

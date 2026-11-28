@@ -53,6 +53,9 @@ var _shadow := Sprite2D.new()
 var _light := PointLight2D.new()
 var _aim_arrow := Sprite2D.new()
 var _tag := Polygon2D.new()
+var _reload_bar := Node2D.new()
+var _bar_flash := 0.0
+var _was_reloading := false
 var _frames: Array = []        # [dir][row] -> AtlasTexture
 var _facing := 0               # 0 down, 1 up, 2 left, 3 right
 var _stride := 0.0
@@ -121,6 +124,12 @@ func _ready() -> void:
 			list.append(atlas)
 		_frames.append(list)
 	_sprite.texture = _frames[0][0]
+	var roll_sheet: Texture2D = load("res://assets/art/heroes/%s_roll.png" % state.character)
+	for i in roll_sheet.get_width() / 16:
+		var roll_atlas := AtlasTexture.new()
+		roll_atlas.atlas = roll_sheet
+		roll_atlas.region = Rect2(i * 16, 0, 16, 16)
+		_roll_frames.append(roll_atlas)
 
 	gun = Gun.new()
 	gun.position = Vector2(0, -6)
@@ -147,6 +156,11 @@ func _ready() -> void:
 	_tag.material = Fx.unshaded()
 	_tag.z_index = 12
 	_tag.visible = Run.players.size() > 1
+	_reload_bar.position = Vector2(0, -27)
+	_reload_bar.z_index = 12
+	_reload_bar.material = Fx.unshaded()
+	_reload_bar.draw.connect(_draw_reload_bar)
+	add_child(_reload_bar)
 	add_child(_tag)
 
 	state.changed.connect(_on_state_changed)
@@ -314,7 +328,7 @@ func _animate(delta: float) -> void:
 		_pose_left -= delta
 		_sprite.texture = _frames[1][_pose_override]
 	elif _roll_left > 0.0:
-		_sprite.texture = _frames[_facing][ROW_JUMP]
+		_sprite.texture = _roll_frame()
 	elif _moving:
 		# Cycle advances with distance so feet don't slide.
 		var frame := int(_stride / STRIDE) % 4
@@ -346,6 +360,9 @@ func _animate(delta: float) -> void:
 
 
 var _was_moving_anim := false
+var _roll_frames: Array[Texture2D] = []
+var _roll_t := 0.0
+var _roll_index := -1
 
 
 ## Adds an impulse to the squash spring (x = wider, y = taller).
@@ -384,18 +401,61 @@ func _roll(delta: float) -> void:
 		_end_roll()
 
 
-## Hop arc + tuck: up and stretched along the dive, a slight tilt, then a
-## squashy landing. (Shared by local rolls and remote puppets.)
+## Roll phases (fractions of ROLL_TIME): crouch, tumble, land.
+const ROLL_CROUCH := 0.14
+const ROLL_TUMBLE_END := 0.86
+## Tumble frames shown over the roll (1.5 turns of the 4-frame ball).
+const ROLL_TUMBLE_FRAMES := 6
+
+
+## Crouch (jump pose) -> hand-drawn tumble frames -> landing stand. The
+## sprite itself never rotates; the ball's cap and belt travel round it.
+func _roll_frame() -> Texture2D:
+	var t := _roll_t
+	if t < ROLL_CROUCH:
+		_sprite.flip_h = false
+		return _frames[_facing][ROW_JUMP]
+	if t < ROLL_TUMBLE_END:
+		var index := int((t - ROLL_CROUCH) / (ROLL_TUMBLE_END - ROLL_CROUCH) * ROLL_TUMBLE_FRAMES)
+		if index != _roll_index:
+			_roll_index = index
+			# Each quarter turn scuffs the floor.
+			if index % 2 == 0:
+				Fx.dust(global_position + Vector2(-_roll_side() * 4.0, -1))
+		_sprite.flip_h = _roll_side() < 0.0
+		return _roll_frames[index % _roll_frames.size()]
+	_sprite.flip_h = false
+	return _frames[_facing][0]
+
+
+## +1 tumbling to the right, -1 to the left (vertical rolls keep facing).
+func _roll_side() -> float:
+	if absf(_roll_dir.x) > 0.2:
+		return signf(_roll_dir.x)
+	return -1.0 if _facing == 2 else 1.0
+
+
+## Body motion during the roll (local rolls and remote puppets): squat to
+## load the dive, a ball that skips along the floor, then a squashy stop.
 func _roll_visual(t: float) -> void:
-	_hop.position.y = -sin(t * PI) * ROLL_HOP
-	var tilt := 0.35 * signf(_roll_dir.x if absf(_roll_dir.x) > 0.1 else 1.0)
-	_feet.rotation = sin(t * PI) * tilt
-	if t < 0.5:
-		_squash = _squash.lerp(Vector2(-0.12, 0.14), 0.3)
+	_roll_t = t
+	_feet.rotation = 0.0
+	if t < ROLL_CROUCH:
+		_hop.position.y = 0.0
+		_squash = _squash.lerp(Vector2(0.22, -0.2), 0.5)
+	elif t < ROLL_TUMBLE_END:
+		var k := (t - ROLL_CROUCH) / (ROLL_TUMBLE_END - ROLL_CROUCH)
+		# Two little skips while tumbling.
+		_hop.position.y = -absf(sin(k * PI * 2.0)) * ROLL_HOP * 0.5
+		_squash = _squash.lerp(Vector2.ZERO, 0.4)
+	else:
+		_hop.position.y = 0.0
 
 
 func _end_roll() -> void:
 	_roll_left = 0.0
+	_roll_index = -1
+	_sprite.flip_h = false
 	_hop.position.y = 0.0
 	_feet.rotation = 0.0
 	gun.visible = not _dead
@@ -410,6 +470,7 @@ func _afterimage() -> void:
 	var ghost := Sprite2D.new()
 	ghost.texture = _sprite.texture
 	ghost.offset = _sprite.offset
+	ghost.flip_h = _sprite.flip_h
 	ghost.global_transform = _sprite.global_transform
 	ghost.modulate = Color(CharacterDB.get_character(state.character).color, 0.45)
 	ghost.material = Fx.unshaded()
@@ -474,6 +535,8 @@ func remote_event(kind: String, data: Dictionary) -> void:
 			_pose_override = ROW_SPECIAL
 			_pose_left = 0.9
 			_kick_squash(Vector2(-0.2, 0.25))
+		"reload":
+			gun.play_reload_anim(StringName(data.gun), float(data.time))
 
 
 # --- Damage --------------------------------------------------------------------
@@ -515,7 +578,13 @@ func _flash(color: Color) -> void:
 	tween.tween_method(func(v: float) -> void: _flash_material.set_shader_parameter(&"flash", v), 1.0, 0.0, 0.25)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	var reloading := gun != null and gun.reload_anim_progress() >= 0.0
+	if _was_reloading and not reloading:
+		_bar_flash = 0.2
+	_was_reloading = reloading
+	_bar_flash = maxf(0.0, _bar_flash - delta)
+	_reload_bar.queue_redraw()
 	if _iframes > 0.0 and _roll_left <= 0.0 and not _dead:
 		_sprite.visible = int(_iframes * 20.0) % 2 == 0
 	else:
@@ -637,3 +706,20 @@ func place_at(world: Vector2) -> void:
 	for buddy in _familiars:
 		if is_instance_valid(buddy):
 			buddy.global_position = world
+
+
+## Gungeon-style reload bar over the head: a slider runs along it and the
+## bar flashes when the gun is ready again.
+func _draw_reload_bar() -> void:
+	var p := gun.reload_anim_progress()
+	if p < 0.0 and _bar_flash <= 0.0:
+		return
+	var ink := Color("141b1b")
+	_reload_bar.draw_rect(Rect2(-9, -2, 18, 4), ink)
+	if p >= 0.0:
+		_reload_bar.draw_rect(Rect2(-8, -1, 16, 2), Color("3b3643"))
+		_reload_bar.draw_rect(Rect2(-8, -1, 16.0 * p, 2), Color("ffcb8d"))
+		var x := -8.0 + 16.0 * p
+		_reload_bar.draw_rect(Rect2(x - 1, -3, 2, 6), Color("f2eaf1"))
+	else:
+		_reload_bar.draw_rect(Rect2(-8, -1, 16, 2), Color(2.0, 2.0, 1.6, _bar_flash / 0.2))
