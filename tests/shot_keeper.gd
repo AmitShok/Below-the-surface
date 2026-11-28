@@ -78,6 +78,13 @@ func _ready() -> void:
 	if args.has("fire"):
 		Input.action_press(&"shoot")
 		await _frames(int(args.get("fire", "20")))
+	if args.has("scare"):
+		var horror: Node = game.get(&"horror")
+		var locals: Array = [player]
+		for i in 4:
+			horror.call(&"_spawn_eyes", locals)
+		horror.call(&"_make_figure", player.global_position + Vector2(110, -40), false)
+		await _frames(90)
 	if args.has("build"):
 		Input.action_press(&"build")
 		await _frames(15)

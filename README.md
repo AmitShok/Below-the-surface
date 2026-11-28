@@ -26,14 +26,16 @@ Open the folder in the Godot Project Manager and press **Run** (F5). The main sc
 
 - **Procedural floors.** Isaac-style growth on a 9x9 grid. Every floor has a start room, combat rooms, a treasure room, a shop and a boss room, plus a hidden secret room you blow open with a bomb. A floor has 10 to 18 rooms and gets bigger as you go deeper. 18 combat layouts (rocks, stone blocks, pits, spikes, crates) are randomly mirrored.
 - **Room flow.** Doors lock until a room is cleared. Clearing a room charges active items and may drop a reward (coins, hearts, keys, bombs, ammo, armor, chests). The shop and later treasure rooms need a key. The camera frames one room at a time (zoom 3) and glides between rooms.
-- **4 floors that get darker.**
+- **4 floors of rising dread.** It is uneasy from the first room and terrifying by the last. A dread director (`scripts/world/horror.gd`) reads each floor's settings from `scripts/data/floor_themes.gd`.
 
-  | Floor | Name | Look and sound |
+  | Floor | Name | What changes |
   |---|---|---|
-  | 1 | The Cellar | Bright, warm |
-  | 2 | The Catacombs | Dim, player light, faint fog, whispers |
-  | 3 | The Drowned Temple | Teal gloom, fog, more whispers |
-  | 4 | The Red Below | Near-black red, small light circle, frequent whispers, scarier music |
+  | 1 | The Cellar | Dim light, one pair of eyes watching from the dark, old blood, rare whispers |
+  | 2 | The Catacombs | Darker, film grain, colour fringing, shadow figures that vanish when you look at them, short blackouts |
+  | 3 | The Drowned Temple | Teal gloom, a heartbeat, warnings scrawled in blood ("TURN BACK"), detuned music, flickering light, something behind you after a blackout |
+  | 4 | The Red Below | Near-black red, a tiny light circle, up to 5 pairs of eyes, figures that creep closer, tremors, screen tearing, constant whispers and a low drone |
+
+  Blackouts never happen mid-fight. The heartbeat speeds up at low health. Eyes close and back away when you get near. The heartbeat, sting, creak and drone sounds are synthesised at startup.
 
 - **Bosses**, each with bullet-hell patterns and an enraged phase 2:
   - Gloop, the Hungry: hops, shockwave rings, spawns slimes
@@ -41,14 +43,22 @@ Open the folder in the Godot Project Manager and press **Run** (F5). The main sc
   - Akaoni, Red Blade: dashes, sword waves, bullet walls
   - The Eye Below: aimed streams, double spirals, rings, summons
 - **16 monsters** (Ninja Adventure) across 8 behaviours: chaser, hopper, flyer, turret, gunner, charger, burrower, spinner. Their attacks are aimed shots, spreads, rings, bursts, spirals and homing orbs. HP scales with depth.
-- **48 items** in quality tiers 0 to 4. They cover stat ups, burn, freeze, chain lightning, homing, piercing, bouncing, splitting, explosive shots, orbiting shuriken, spirit familiars, flight, caltrops and HP/armor. There are 4 active items: a reroll die, Pan Flute, Book of Blanks and a D20. Stats stack with the Slime-Out rule: `final = (base + sum flat) * (1 + sum percent)`.
-- **16 synergies.** Owning certain item or gun pairs unlocks a bonus with a rainbow "SYNERGY!" popup, for example Napalm, Storm Front, Railgun and Buckshot Storm.
-- **18 guns** (4 starters + 14 found), drawn 1:1 in Aseprite. They include a pistol, revolver, crossbow, spark wand, SMG, shotgun, bubble gun, rifle, flamethrower, ricochet gun, splitter, rocket launcher, ray gun, zapper, star ring, gatling and homing launcher. Found guns have limited ammo; ammo crates refill them. You carry up to 8 guns.
+- **49 items** in quality tiers 0 to 4. They cover stat ups, burn, freeze, chain lightning, homing, piercing, bouncing, splitting, explosive shots, orbiting shuriken, spirit familiars, flight, caltrops and HP/armor. There are 4 active items: a reroll die, Pan Flute, Book of Blanks and a D20. Stats stack with the Slime-Out rule: `final = (base + sum flat) * (1 + sum percent)`.
+- **Tesla Link** (quality 3) works like Isaac's Technology Zero. When you fire, the new shot links by lightning to your most recent shot still in flight. A lost link is never re-made (the shot hit something, expired or bounced), but later shots can still link to that shot, so a stream of bullets becomes a crackling chain. Familiar shots join in. Arcs deal 30% of the bullet's damage 15 times a second to anything they cross, with no length limit.
+- **18 synergies.** Owning certain item or gun pairs unlocks a bonus with a rainbow "SYNERGY!" popup, for example Napalm, Storm Front, Railgun, Faraday Cage (Tesla Link + Thunder Scroll) and Thunderstorm (Storm Coil + Tesla Link).
+- **19 guns** (4 starters + 15 found), drawn 1:1 in Aseprite. They include a pistol, revolver, crossbow, spark wand, SMG, shotgun, bubble gun, rifle, flamethrower, ricochet gun, splitter, rocket launcher, ray gun, zapper, star ring, gatling, homing launcher and the **Storm Coil**. The Storm Coil is a hitscan gun whose bolt hits the enemy nearest your aim and chains to 3 more. Found guns have limited ammo; ammo crates refill them. You carry up to 8 guns.
 - **Gungeon touches.** Dodge-roll i-frames with afterimages, armor that absorbs a hit and clears nearby bullets, a gun inventory, brown chests and key-locked chests.
-- **Isaac touches.** Half-heart health, coins/bombs/keys, pedestal item banners with quality colours, a pickup pose, a minimap with room icons, rocks you can bomb, and shops.
+- **Isaac touches.** Half-heart health, coins/bombs/keys, pedestal item banners with quality colours, a pickup pose, a minimap with room icons (hold M for the full map), icons over the doors of treasure, shop, boss and secret rooms, rocks you can bomb, and shops.
 - **4 heroes** (Ninja Adventure): Kaze the Ninja, Tetsu the Samurai, Rin the Hunter and Hiko the Sorcerer, each with their own hearts, starting gun and perk.
 - **Floor-start save.** Quitting mid-floor and pressing Continue rebuilds the same floor from its seed with the inventory you had when you arrived.
-- **Juice.** Screen shake with spring kick, hit-stop, hit flash, squash and stretch, dust, casings, muzzle flares, HDR glow, a CRT filter, damage numbers, an iris scene wipe and a low-health pulse.
+- **Juice.** Screen shake with spring kick, hit-stop, hit flash, squash and stretch, dust, casings, muzzle flares and muzzle light, HDR glow, a CRT filter, damage numbers, an iris scene wipe and a low-health pulse. Also:
+  - Kill combos build a counter with callouts and coin bursts.
+  - Clearing a room gives slow-mo, a camera punch and a flash, plus a FLAWLESS bonus if nobody was hit.
+  - Monsters burst into goo in their own colour.
+  - Coins and ammo are pulled toward you.
+  - Enemies fade in through a summoning ring.
+  - HUD counters pop, hearts shake and ripple, and low ammo blinks.
+- **Build viewer.** Hold I (gamepad Back) or pause to see every item, gun, stat and synergy you have, as in Isaac's pause screen. Select an item to read what it does.
 - **Options** (audio, video, crosshair), plus a pause screen listing every player's stats, items and synergies.
 
 ## Co-op (couch and online, up to 4 players)
@@ -81,7 +91,7 @@ Both modes follow the same rules:
 
 ## Menus and feel
 
-- **Font:** the game uses the Ninja Adventure 8x8 bitmap font, turned into a proportional, integer-scaled pixel font (`art_src/tools/build_font.gd`) with crisp 1px outlines.
+- **Font:** a hand-drawn 5x7 pixel font with true lowercase and clear digits. `art_src/tools/build_font.lua` draws the sheet and `build_font.gd` turns it into a proportional, integer-scaled font.
 - **Title screen:** sits on a live dungeon room with flickering torches, wandering monsters, heroes dashing past, drifting dust, fog and mouse parallax. The title letters wave and shimmer.
 - **Menu style:** all menus use the Ninja Adventure wood UI theme at the game's pixel density.
 - **Hero cards:** each shows the hero turning on a glowing plinth, hearts and armor shields, speed/damage/luck pips and the starting gun. When ready, the card gets a gold frame and the hero does a victory hop.
@@ -99,10 +109,10 @@ Both modes follow the same rules:
 ```
 scripts/autoload/  Events (shake/hit-stop bus), Settings, Controls, Sound, SceneFader, Run (run state + save), Net (online co-op)
 scripts/data/      Stats, ItemDB, GunDB, SynergyDB, EnemyDB, CharacterDB, FloorThemes, RoomLayouts, PlayerState
-scripts/world/     Game (floor controller + net handlers), FloorMap (generation), Room, Door, Obstacle, Pickup, Pedestal, Chest, Trapdoor, GameCamera, PlayerView (split-screen)
-scripts/actors/    Player, PlayerInput, Gun, Projectile, EnemyBullet, Enemy, Boss, Bomb, Explosion, Hazard, Orbital, Familiar, ActiveItems
+scripts/world/     Game (floor controller + net handlers), Horror (dread director), Juice, FloorMap (generation), Room, Door, Obstacle, Pickup, Pedestal, Chest, Trapdoor, GameCamera, PlayerView (split-screen)
+scripts/actors/    Player, PlayerInput, Gun, Projectile, TeslaLinks, EnemyBullet, Enemy, Boss, Bomb, Explosion, Hazard, Orbital, Familiar, ActiveItems
 scripts/fx/        Fx spawners, DamageNumber, ChainLightning, SpriteSheetUtil
-scripts/ui/        HUD, Minimap, MainMenu (title, hero select, couch + online lobbies), HeroCard, Wood (UI kit), PauseMenu, EndScreen, OptionsMenu, Reticle, CRT
+scripts/ui/        HUD, Minimap, BuildPanel, MainMenu (title, hero select, couch + online lobbies), HeroCard, Wood (UI kit), PauseMenu, EndScreen, OptionsMenu, Reticle, CRT
 art_src/           Aseprite sources + builders (build_guns.lua, build_props.lua, build_roll.lua, ninja_lib.lua, build_font.gd)
 tests/             Headless tests, two-process online test, screenshot harness
 ```
@@ -141,7 +151,7 @@ Both should print `NET RESULT ...: PASS` and the same `FLOOR SIG`. The test chec
 - Host-owned pickups granted to the client.
 - The boss gate, and descending to floor 2 together.
 
-Screenshot scenarios: `menu`, `select`, `couch`, `online`, `start`, `combat`, `boss`, `shop`, `treasure` and `split` (2 couch players in different rooms). Optional parameters are `floor=`, `hero=`, `players=`, `items=a,b`, `guns=a,b`, `wait=` and `fire=`.
+Screenshot scenarios: `menu`, `select`, `couch`, `online`, `start`, `combat`, `boss`, `shop`, `treasure`, `split` (2 couch players in different rooms), `near` (next to a special room, `kind=treasure`) and `pause`. Optional parameters are `floor=`, `hero=`, `players=`, `items=a,b`, `guns=a,b`, `wait=`, `fire=`, `build=1` (hold the build viewer) and `scare=1` (spawn eyes and a shadow figure).
 
 ## Rebuilding art
 

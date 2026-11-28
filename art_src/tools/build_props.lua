@@ -170,6 +170,32 @@ for name, grid in pairs(ICONS) do
 end
 
 local PICKUPS = {
+  -- A tall shadow figure that watches from the dark (horror).
+  shadow_figure = {
+    "....kkkk....",
+    "...kkkkkk...",
+    "...kRkkRk...",
+    "...kkkkkk...",
+    "....kkkk....",
+    "...kkkkkk...",
+    "..kkkkkkkk..",
+    ".kkkkkkkkkk.",
+    ".kkkkkkkkkk.",
+    "kkk.kkkk.kkk",
+    "kk..kkkk..kk",
+    "kk..kkkk..kk",
+    "k...kkkk...k",
+    "k...kkkk...k",
+    "k...kkkk...k",
+    "....kkkk....",
+    "....kkkk....",
+    "....kk.kk...",
+    "....kk.kk...",
+    "....kk.kk...",
+    "....kk..kk..",
+    "...kk...kk..",
+    "...k.....k..",
+  },
   -- Ammo crate (Gungeon style).
   ammo = {
     "..kkkkkkkkkk..",

@@ -65,6 +65,7 @@ func _ready() -> void:
 			_build_secret()
 	if float(theme.fog) > 0.0:
 		_build_fog()
+	_build_dread()
 
 
 # --- Building ----------------------------------------------------------------------
@@ -686,3 +687,48 @@ func remove_pickup(node_name: String, collected: bool) -> void:
 
 func get_door(dir: int) -> Door:
 	return _doors.get(dir)
+
+
+# --- Dread decor (deterministic, so co-op players see the same) -----------------
+
+const GOO := preload("res://assets/art/goo.png")
+
+
+## Old blood on the floor and, deeper down, warnings scrawled in it.
+func _build_dread() -> void:
+	if room_type == "start" and floor_number == 1:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = info.seed + 991
+	var splats := rng.randi_range(0, int(theme.get("blood", 0)))
+	for i in splats:
+		var decal := Sprite2D.new()
+		var atlas := AtlasTexture.new()
+		atlas.atlas = GOO
+		atlas.region = Rect2(rng.randi_range(0, 2) * 16, 0, 16, 9)
+		decal.texture = atlas
+		decal.modulate = Color(0.32, 0.03, 0.05, rng.randf_range(0.5, 0.85))
+		decal.scale = Vector2.ONE * rng.randf_range(1.0, 2.4)
+		decal.rotation = rng.randf_range(-PI, PI)
+		decal.z_index = -18
+		decal.position = Vector2(rng.randf_range(30, Geo.ROOM_W - 30), rng.randf_range(30, Geo.ROOM_H - 30))
+		add_child(decal)
+		# A smear trailing off it.
+		if rng.randf() < 0.5:
+			var smear := decal.duplicate() as Sprite2D
+			smear.scale = Vector2(decal.scale.x * 2.2, decal.scale.y * 0.45)
+			smear.position += Vector2.from_angle(decal.rotation) * 10.0
+			smear.modulate.a *= 0.6
+			add_child(smear)
+	if rng.randf() < float(theme.get("scrawls", 0.0)):
+		var label := Label.new()
+		label.text = FloorThemes.SCRAWLS[rng.randi() % FloorThemes.SCRAWLS.size()]
+		label.add_theme_font_size_override(&"font_size", 16 if rng.randf() < 0.5 else 8)
+		label.add_theme_color_override(&"font_color", Color(0.45, 0.03, 0.06, 0.8))
+		label.size = Vector2(200, 20)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.pivot_offset = label.size * 0.5
+		label.rotation = rng.randf_range(-0.25, 0.25)
+		label.position = Vector2(rng.randf_range(60, Geo.ROOM_W - 260), rng.randf_range(40, Geo.ROOM_H - 60))
+		label.z_index = -17
+		add_child(label)

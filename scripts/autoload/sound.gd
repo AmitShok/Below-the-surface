@@ -110,6 +110,15 @@ var _music_tween: Tween
 var _ambience := AudioStreamPlayer.new()
 var _ambience_tween: Tween
 var _world_root := Node2D.new()
+var _drone := AudioStreamPlayer.new()
+var _drone_tween: Tween
+
+## Horror sounds synthesised at startup (no files): see _build_generated().
+const GENERATED := {
+	&"heartbeat": { "db": -2.0, "voices": 1, "interval": 0.3 },
+	&"sting": { "db": -6.0, "voices": 1, "interval": 1.0 },
+	&"creak": { "db": -14.0, "jitter": 0.2, "voices": 1, "interval": 2.0 },
+}
 
 
 func _ready() -> void:
@@ -141,6 +150,10 @@ func _ready() -> void:
 	_ambience.bus = &"Ambience"
 	_ambience.volume_db = -80.0
 	add_child(_ambience)
+	_build_generated()
+	_drone.bus = &"Ambience"
+	_drone.volume_db = -80.0
+	add_child(_drone)
 	get_tree().node_added.connect(_on_node_added)
 	get_tree().auto_accept_quit = false
 
@@ -166,7 +179,7 @@ func _exit_tree() -> void:
 
 ## Release every stream so nothing is reported as leaked.
 func _release_all() -> void:
-	for player in [_music_a, _music_b, _ambience]:
+	for player in [_music_a, _music_b, _ambience, _drone]:
 		player.stop()
 		player.stream = null
 	for player in _world_pool:
@@ -180,7 +193,7 @@ func _release_all() -> void:
 
 ## Plays `id`. Pass a world position for positional audio, or leave it out.
 func play(id: StringName, at: Variant = null, pitch_scale := 1.0) -> void:
-	var def: Dictionary = SOUNDS.get(id, {})
+	var def: Dictionary = SOUNDS.get(id, GENERATED.get(id, {}))
 	if def.is_empty():
 		push_warning("Unknown sound '%s'" % id)
 		return
@@ -319,3 +332,108 @@ func _on_node_added(node: Node) -> void:
 		button.pressed.connect(func() -> void: play(&"ui_click"))
 	elif node is Slider:
 		(node as Slider).drag_ended.connect(func(_changed: bool) -> void: play(&"ui_click"))
+
+
+# --- Synthesised horror audio ------------------------------------------------------
+
+const RATE := 22050
+
+
+func _build_generated() -> void:
+	_streams[&"heartbeat"] = [_heartbeat()]
+	_streams[&"sting"] = [_sting()]
+	_streams[&"creak"] = [_creak()]
+
+
+static func _wav(samples: PackedFloat32Array, loop := false) -> AudioStreamWAV:
+	var data := PackedByteArray()
+	data.resize(samples.size() * 2)
+	for i in samples.size():
+		data.encode_s16(i * 2, int(clampf(samples[i], -1.0, 1.0) * 32000.0))
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = RATE
+	wav.stereo = false
+	wav.data = data
+	if loop:
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_end = samples.size()
+	return wav
+
+
+## Lub-dub: two low, fast-decaying thumps.
+static func _heartbeat() -> AudioStreamWAV:
+	var samples := PackedFloat32Array()
+	samples.resize(int(RATE * 0.62))
+	for beat in [[0.0, 1.0], [0.2, 0.7]]:
+		var start := int(beat[0] * RATE)
+		for i in int(RATE * 0.16):
+			var t := float(i) / RATE
+			var env := exp(-t * 30.0) * (1.0 - exp(-t * 400.0))
+			var freq := 52.0 + 30.0 * exp(-t * 25.0)
+			samples[start + i] += sin(TAU * freq * t) * env * float(beat[1]) * 0.95
+	return _wav(samples)
+
+
+## Jump-scare sting: a dissonant screech over a sub hit.
+static func _sting() -> AudioStreamWAV:
+	var samples := PackedFloat32Array()
+	samples.resize(int(RATE * 1.3))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 13
+	for i in samples.size():
+		var t := float(i) / RATE
+		var env := exp(-t * 2.6) * (1.0 - exp(-t * 200.0))
+		var screech := 0.0
+		for f in [1180.0, 1243.0, 1667.0, 893.0]:
+			screech += (fposmod(t * f * (1.0 + 0.02 * sin(t * 37.0)), 1.0) * 2.0 - 1.0)
+		var noise := rng.randf_range(-1.0, 1.0) * exp(-t * 9.0)
+		var sub := sin(TAU * 38.0 * t) * exp(-t * 5.0)
+		samples[i] = (screech * 0.09 + noise * 0.25 + sub * 0.6) * env
+	return _wav(samples)
+
+
+## A slow wooden creak somewhere in the dark.
+static func _creak() -> AudioStreamWAV:
+	var samples := PackedFloat32Array()
+	samples.resize(int(RATE * 0.9))
+	var phase := 0.0
+	for i in samples.size():
+		var t := float(i) / RATE
+		var freq := 140.0 + 60.0 * sin(t * 4.0) + 20.0 * sin(t * 41.0)
+		phase += freq / RATE
+		var env := sin(clampf(t / 0.9, 0.0, 1.0) * PI) * 0.5
+		samples[i] = (fposmod(phase, 1.0) * 2.0 - 1.0) * env * (0.6 + 0.4 * sin(t * 90.0))
+	return _wav(samples)
+
+
+## Low beating drone under deep floors (two close sub tones + air).
+static func _drone_stream() -> AudioStreamWAV:
+	var samples := PackedFloat32Array()
+	var length := RATE * 4
+	samples.resize(length)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var noise := 0.0
+	for i in length:
+		var t := float(i) / RATE
+		noise = lerpf(noise, rng.randf_range(-1.0, 1.0), 0.02)
+		samples[i] = sin(TAU * 41.0 * t) * 0.35 + sin(TAU * 41.5 * t) * 0.35 + sin(TAU * 61.5 * t) * 0.12 + noise * 0.25
+	return _wav(samples, true)
+
+
+## 0 = silent, 1 = loud dread drone (deep floors).
+func set_drone(level: float) -> void:
+	if level > 0.0 and not _drone.playing:
+		_drone.stream = _drone_stream()
+		_drone.play()
+	if _drone_tween:
+		_drone_tween.kill()
+	_drone_tween = create_tween()
+	_drone_tween.tween_property(_drone, "volume_db", lerpf(-34.0, -10.0, level) if level > 0.0 else -80.0, 3.0)
+
+
+## Detunes the music for deeper floors (1 = normal).
+func set_music_pitch(pitch: float) -> void:
+	_music_a.pitch_scale = pitch
+	_music_b.pitch_scale = pitch

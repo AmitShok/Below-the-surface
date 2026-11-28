@@ -739,3 +739,8 @@ func _draw_reload_bar() -> void:
 		_reload_bar.draw_rect(Rect2(x - 1, -3, 2, 6), Color("f2eaf1"))
 	else:
 		_reload_bar.draw_rect(Rect2(-8, -1, 16, 2), Color(2.0, 2.0, 1.6, _bar_flash / 0.2))
+
+
+## Horror director: dims / kills this player's light (flickers, blackouts).
+func set_light_mult(mult: float) -> void:
+	_light.energy = 1.1 * mult

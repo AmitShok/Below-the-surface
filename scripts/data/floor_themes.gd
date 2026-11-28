@@ -1,29 +1,50 @@
 class_name FloorThemes
 extends RefCounted
-## Look and mood of each floor. Deeper = darker, foggier, redder, creepier.
+## Look and mood of each floor. It starts uneasy and ends terrifying:
+## every floor down is darker, and more things watch you from the dark.
+## The Horror director (scripts/world/horror.gd) reads these.
 ##
 ## wall: which 80x76 frame of walls.png (0 cream, 1 orange, 2 brown, 3 green)
 ## floor: top-left tile (col, row) of a seamless 2x2 fill in floors.png
-## ambient: CanvasModulate colour (dark floors rely on the player's light)
-## light: radius scale of the player's light (0 = no light needed)
+## ambient: CanvasModulate colour (the player's light carries the scene)
+## light: radius scale of the player's light
 ## fog: fog overlay alpha; whispers: seconds between whispers (0 = never)
+## dread 0..1 drives the Horror director:
+##   grain / desaturate / aberration / tint / distort -> screen shader
+##   eyes: max watching eye pairs in the dark; figures: chance per room of
+##   a shadow figure; blackout: seconds between blackouts (0 = never);
+##   heartbeat: seconds between heartbeats (0 = only at low health);
+##   blood: splats per room; scrawls: chance a room has a warning written
+##   on the floor; jumpscare: chance a blackout ends with something
+##   right behind you; music_pitch: detune of the floor's music
 
 const THEMES := [
-	{ "name": "The Cellar", "wall": 0, "floor": Vector2i(9, 14), "wall_tint": Color(1, 1, 1), "floor_tint": Color(1, 1, 1),
-		"ambient": Color(1.0, 0.97, 0.92), "light": 0.0, "fog": 0.0, "fog_tint": Color(1, 1, 1), "whispers": 0.0,
-		"music": &"floor_1", "ambience": 0.0, "pit_chance": 0.15 },
-	{ "name": "The Catacombs", "wall": 2, "floor": Vector2i(20, 14), "wall_tint": Color(0.95, 0.92, 0.9), "floor_tint": Color(1, 1, 1),
-		"ambient": Color(0.62, 0.6, 0.68), "light": 1.15, "fog": 0.025, "fog_tint": Color(0.75, 0.8, 0.9), "whispers": 40.0,
-		"music": &"floor_2", "ambience": 0.35, "pit_chance": 0.3 },
-	{ "name": "The Drowned Temple", "wall": 3, "floor": Vector2i(20, 8), "wall_tint": Color(0.85, 0.95, 0.9), "floor_tint": Color(0.85, 0.95, 0.92),
-		"ambient": Color(0.34, 0.42, 0.46), "light": 1.0, "fog": 0.04, "fog_tint": Color(0.6, 0.85, 0.85), "whispers": 22.0,
-		"music": &"floor_3", "ambience": 0.6, "pit_chance": 0.4 },
-	{ "name": "The Red Below", "wall": 1, "floor": Vector2i(20, 14), "wall_tint": Color(0.75, 0.45, 0.45), "floor_tint": Color(0.9, 0.6, 0.6),
-		"ambient": Color(0.36, 0.16, 0.18), "light": 0.85, "fog": 0.055, "fog_tint": Color(1.0, 0.35, 0.35), "whispers": 11.0,
-		"music": &"floor_4", "ambience": 0.9, "pit_chance": 0.5 },
+	{ "name": "The Cellar", "wall": 0, "floor": Vector2i(9, 14), "wall_tint": Color(0.92, 0.88, 0.86), "floor_tint": Color(0.9, 0.86, 0.82),
+		"ambient": Color(0.5, 0.46, 0.46), "light": 1.6, "fog": 0.015, "fog_tint": Color(0.9, 0.9, 1.0), "whispers": 75.0,
+		"music": &"floor_1", "ambience": 0.25, "pit_chance": 0.15,
+		"dread": 0.2, "grain": 0.03, "desaturate": 0.15, "aberration": 0.0, "tint": Color(1.0, 0.97, 0.95), "distort": 0.0,
+		"eyes": 1, "figures": 0.0, "blackout": 0.0, "heartbeat": 0.0, "blood": 1, "scrawls": 0.0, "jumpscare": 0.0, "music_pitch": 1.0 },
+	{ "name": "The Catacombs", "wall": 2, "floor": Vector2i(20, 14), "wall_tint": Color(0.85, 0.82, 0.82), "floor_tint": Color(0.9, 0.9, 0.9),
+		"ambient": Color(0.3, 0.29, 0.34), "light": 1.3, "fog": 0.025, "fog_tint": Color(0.75, 0.8, 0.9), "whispers": 38.0,
+		"music": &"floor_2", "ambience": 0.45, "pit_chance": 0.3,
+		"dread": 0.45, "grain": 0.04, "desaturate": 0.3, "aberration": 0.6, "tint": Color(0.95, 0.95, 1.0), "distort": 0.0,
+		"eyes": 2, "figures": 0.12, "blackout": 70.0, "heartbeat": 0.0, "blood": 2, "scrawls": 0.08, "jumpscare": 0.0, "music_pitch": 0.97 },
+	{ "name": "The Drowned Temple", "wall": 3, "floor": Vector2i(20, 8), "wall_tint": Color(0.75, 0.85, 0.82), "floor_tint": Color(0.75, 0.85, 0.82),
+		"ambient": Color(0.16, 0.2, 0.22), "light": 1.1, "fog": 0.045, "fog_tint": Color(0.6, 0.85, 0.85), "whispers": 20.0,
+		"music": &"floor_3", "ambience": 0.65, "pit_chance": 0.4,
+		"dread": 0.72, "grain": 0.05, "desaturate": 0.45, "aberration": 1.2, "tint": Color(0.88, 0.98, 1.0), "distort": 0.25,
+		"eyes": 3, "figures": 0.3, "blackout": 40.0, "heartbeat": 3.2, "blood": 4, "scrawls": 0.22, "jumpscare": 0.25, "music_pitch": 0.92 },
+	{ "name": "The Red Below", "wall": 1, "floor": Vector2i(20, 14), "wall_tint": Color(0.6, 0.32, 0.32), "floor_tint": Color(0.8, 0.5, 0.5),
+		"ambient": Color(0.13, 0.05, 0.06), "light": 0.95, "fog": 0.06, "fog_tint": Color(1.0, 0.35, 0.35), "whispers": 9.0,
+		"music": &"floor_4", "ambience": 0.9, "pit_chance": 0.5,
+		"dread": 1.0, "grain": 0.06, "desaturate": 0.55, "aberration": 2.2, "tint": Color(1.12, 0.78, 0.78), "distort": 0.6,
+		"eyes": 5, "figures": 0.55, "blackout": 22.0, "heartbeat": 1.6, "blood": 7, "scrawls": 0.45, "jumpscare": 0.55, "music_pitch": 0.85 },
 ]
 
 const FLOOR_COUNT := 4
+
+## Written on floors in blood (deeper floors).
+const SCRAWLS := ["GET OUT", "TURN BACK", "IT SEES YOU", "NO ESCAPE", "DEEPER", "HELP ME", "DON'T LOOK", "BEHIND YOU", "IT'S AWAKE", "WE STAYED"]
 
 
 static func get_theme(floor_number: int) -> Dictionary:

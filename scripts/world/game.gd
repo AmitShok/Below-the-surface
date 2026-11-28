@@ -26,6 +26,8 @@ var theme: Dictionary
 var players: Array[Player] = []
 var hud: Node
 var juice: Juice
+var horror: Horror
+var ambient_node: CanvasModulate
 ## True once rooms + players exist (network messages wait for this).
 var net_ready := false
 
@@ -36,7 +38,6 @@ var _rooms := {}          # Vector2i -> Room
 var _enemies := {}        # name -> enemy / boss node
 var _placed: Array = []   # item/gun ids already put on this floor
 var _transitioning := {}  # Player -> true
-var _whisper_timer := 0.0
 var _ending := false
 var _overlay: ShaderMaterial
 var _gate_toast_cooldown := 0.0
@@ -62,7 +63,6 @@ func _ready() -> void:
 	_build_view()
 	Sound.play_music(theme.music)
 	Sound.set_ambience(float(theme.ambience))
-	_whisper_timer = float(theme.whispers) * randf_range(0.5, 1.0)
 	Events.player_died.connect(_on_player_died)
 	Events.floor_started.emit(Run.floor_number)
 	net_ready = true
@@ -76,6 +76,7 @@ func _build_world() -> void:
 	var modulate_node := CanvasModulate.new()
 	modulate_node.color = theme.ambient
 	add_child(modulate_node)
+	ambient_node = modulate_node
 	_world.y_sort_enabled = true
 	_world.add_to_group(&"world")
 	add_child(_world)
@@ -182,6 +183,9 @@ func _build_view() -> void:
 		var tween := flash.create_tween()
 		tween.set_ignore_time_scale(true)
 		tween.tween_property(flash, "color:a", 0.0, 0.25))
+	horror = Horror.new()
+	horror.setup(self, theme, _overlay, ambient_node)
+	add_child(horror)
 	juice = Juice.new()
 	juice.game = self
 	add_child(juice)
@@ -230,14 +234,8 @@ func _physics_process(delta: float) -> void:
 	_update_low_health()
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	_update_views()
-	if float(theme.whispers) <= 0.0:
-		return
-	_whisper_timer -= delta
-	if _whisper_timer <= 0.0:
-		_whisper_timer = float(theme.whispers) * randf_range(0.6, 1.4)
-		Sound.play(&"whisper", null, randf_range(0.85, 1.1))
 
 
 ## One shared room view while the local players are together; split-screen
