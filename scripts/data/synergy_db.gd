@@ -39,6 +39,10 @@ const SYNERGIES := {
 		"desc": "Boom Tube: huge blasts, +2 rockets", "gun": &"boom_tube", "gun_mods": { "explode": 18.0, "mag": 2 } },
 	&"overcharge": { "name": "Overcharge", "needs": [&"zapper", &"thunder_scroll"],
 		"desc": "Zapper: +3 chains, +50% damage", "gun": &"zapper", "gun_mods": { "chain": 3, "damage": 4.0 } },
+	&"faraday_cage": { "name": "Faraday Cage", "needs": [&"tesla_link", &"thunder_scroll"],
+		"desc": "Links hit twice as hard, more chains", "mods": [[S.LINKS, F, 1.0], [S.CHAIN, F, 1.0]] },
+	&"thunderstorm": { "name": "Thunderstorm", "needs": [&"storm_coil", &"tesla_link"],
+		"desc": "Storm Coil: +2 chains, +2 damage", "gun": &"storm_coil", "gun_mods": { "chain": 2, "damage": 2.0 } },
 	&"hot_air": { "name": "Hot Air", "needs": [&"dragon_breath", &"fire_scroll"],
 		"desc": "Dragon's Breath: double range", "gun": &"dragon_breath", "gun_mods": { "range": 95.0 } },
 }

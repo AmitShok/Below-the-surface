@@ -126,6 +126,25 @@ local CRACK = {
 L.save_grid(CRACK, out .. "doors/door_secret_hidden.png", src .. "doors/door_secret_hidden.aseprite", "crack")
 
 local ICONS = {
+  -- Two sparks joined by a bolt (item: Tesla Link, bullets linked by lightning).
+  tesla_link = {
+    "................",
+    "..kkk...........",
+    ".kxwxk..........",
+    ".kwCwk..k.......",
+    ".kxwxk.kxk......",
+    "..kkkkkxk.......",
+    "......kxkk......",
+    ".....kxxxk......",
+    "......kkxk......",
+    ".....kxk.kkk....",
+    "....kxk.kxwxk...",
+    "....kk..kwCwk...",
+    "........kxwxk...",
+    ".........kkk....",
+    "................",
+    "................",
+  },
   -- Three copper rounds (item: Copper Rounds).
   copper_rounds = {
     "................",

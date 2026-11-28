@@ -122,7 +122,10 @@ func tick(delta: float, trigger_down: bool, reload_pressed: bool) -> void:
 			Sound.play(&"empty_click", global_position)
 			_cooldown = 0.3
 		return
-	_fire(gun, d)
+	if d.get("lightning", false):
+		_fire_lightning(gun, d)
+	else:
+		_fire(gun, d)
 
 
 func _has_reserve(gun: Dictionary) -> bool:
@@ -256,6 +259,8 @@ func remote_fire(data: Dictionary) -> void:
 	if parent == null:
 		return
 	var origin: Vector2 = data.origin
+	for pair in data.get("bolts", []):
+		ChainLightning.bolt(pair[0], pair[1], 0.14, 1.2)
 	for entry in data.bullets:
 		var bullet := Projectile.new()
 		bullet.shooter = player
@@ -282,3 +287,85 @@ func reload_anim_progress() -> float:
 	if _anim == null or not _anim.active:
 		return -1.0
 	return clampf(1.0 - _anim_left / _anim_total, 0.0, 1.0)
+
+
+# --- Storm Coil: hitscan chain lightning ---------------------------------------------
+
+## Instant bolt to the enemy nearest the aim line (within range and line of
+## sight), which then leaps on to the next enemies. Extra-shot items add
+## more bolts to different targets.
+func _fire_lightning(gun: Dictionary, d: Dictionary) -> void:
+	var origin := muzzle_position()
+	var damage := float(d.damage) * state.stat(Stats.Stat.DAMAGE)
+	var hops := int(d.get("chain", 0)) + state.stat_int(Stats.Stat.CHAIN)
+	var reach := float(d.range) * state.stat(Stats.Stat.RANGE)
+	var count := 1 + state.stat_int(Stats.Stat.EXTRA_SHOTS)
+	var crit_chance := state.stat(Stats.Stat.CRIT_CHANCE)
+	var hit := {}
+	var bolts := []
+	for i in count:
+		var target := _lightning_target(origin, reach, hit)
+		var end: Vector2
+		if target:
+			hit[target] = true
+			end = target.global_position + Vector2(0, -4)
+			var crit := randf() < crit_chance
+			var amount := damage * (Stats.CRIT_MULTIPLIER if crit else 1.0)
+			target.call(&"take_damage", amount, origin.direction_to(end) * 40.0, crit, player)
+			Events.enemy_hit.emit(target, crit)
+			var burn := state.stat(Stats.Stat.BURN)
+			if burn > 0.0:
+				target.call(&"ignite", amount * burn)
+			if state.stat(Stats.Stat.FREEZE) > randf():
+				target.call(&"chill", 1.6)
+			ChainLightning.strike(target, amount * 0.7, hops, hit, player)
+			Fx.spark(end, Fx.GLOW_COOL)
+		else:
+			# Nothing in reach: the bolt cracks into the nearest wall.
+			var dir := Vector2.from_angle(aim_angle + randf_range(-0.25, 0.25))
+			end = origin + dir * reach
+			var query := PhysicsRayQueryParameters2D.create(origin, end, 1 | 32)
+			var ray := get_world_2d().direct_space_state.intersect_ray(query)
+			if not ray.is_empty():
+				end = ray.position
+			Fx.spark(end, Fx.GLOW_COOL)
+		ChainLightning.bolt(origin, end, 0.14, 1.0)
+		bolts.append([origin, end])
+	gun.mag -= 1
+	_cooldown = 1.0 / maxf(0.5, float(d.rate) * state.stat(Stats.Stat.FIRE_RATE))
+	_kick()
+	Sound.play(d.sound, origin, 0.8)
+	Sound.play(&"chain", origin)
+	Events.screen_shake.emit(float(d.get("shake", 0.05)))
+	Events.camera_kick.emit(-Vector2.from_angle(aim_angle) * 1.5)
+	Fx.muzzle_flare(origin, aim_angle)
+	fired.emit()
+	state.changed.emit()
+	Net.shot(state.index, { "origin": origin, "aim": aim_angle, "style": "zap", "sound": d.sound, "bullets": [], "bolts": bolts })
+	if gun.mag <= 0 and _has_reserve(gun):
+		_start_reload(gun)
+
+
+func _lightning_target(origin: Vector2, reach: float, skip: Dictionary) -> Node2D:
+	var best: Node2D = null
+	var best_score := INF
+	var space := get_world_2d().direct_space_state
+	for node in get_tree().get_nodes_in_group(&"enemies"):
+		var enemy := node as Node2D
+		if skip.has(enemy) or not enemy.call(&"can_be_hit"):
+			continue
+		var to := enemy.global_position + Vector2(0, -4) - origin
+		var distance := to.length()
+		if distance > reach:
+			continue
+		var off := absf(angle_difference(aim_angle, to.angle()))
+		if off > 0.7:
+			continue
+		var query := PhysicsRayQueryParameters2D.create(origin, origin + to, 1 | 32)
+		if not space.intersect_ray(query).is_empty():
+			continue
+		var score := distance * (1.0 + off * 2.5)
+		if score < best_score:
+			best_score = score
+			best = enemy
+	return best

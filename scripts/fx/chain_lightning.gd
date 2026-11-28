@@ -1,8 +1,11 @@
 class_name ChainLightning
 extends Line2D
-## Lightning that hops from a struck enemy to the nearest others.
+## Lightning that hops from a struck enemy to the nearest others, plus the
+## jagged bolt drawing shared by the Storm Coil and Tesla Link.
 
 const HOP_RANGE := 90.0
+const CORE := Color(1.3, 1.7, 2.1)
+const GLOW := Color(0.45, 0.9, 1.5, 0.35)
 
 
 static func strike(origin: Node2D, damage: float, hops: int, already: Dictionary, source: Node2D) -> void:
@@ -25,26 +28,36 @@ static func strike(origin: Node2D, damage: float, hops: int, already: Dictionary
 		if best == null:
 			break
 		visited[best] = true
-		from = best.global_position + Vector2(0, -4)
-		points.append(from)
+		var to := best.global_position + Vector2(0, -4)
+		points.append(to)
+		bolt(from, to, 0.16)
+		from = to
 		best.call(&"take_damage", damage, Vector2.ZERO, false, source)
-	if points.size() < 2:
-		return
-	Sound.play(&"chain", points[0])
-	var bolt := ChainLightning.new()
-	bolt.width = 1.0
-	bolt.default_color = Fx.GLOW_COOL
-	bolt.material = Fx.unshaded()
-	bolt.z_index = 8
-	for i in points.size() - 1:
-		var a := points[i]
-		var b := points[i + 1]
-		for s in 4:
-			var t := float(s) / 4.0
-			var jitter := Vector2(randf_range(-3, 3), randf_range(-3, 3)) if s > 0 else Vector2.ZERO
-			bolt.add_point(a.lerp(b, t) + jitter)
-	bolt.add_point(points[-1])
-	Fx.layer().add_child(bolt)
-	var tween := bolt.create_tween()
-	tween.tween_property(bolt, "modulate:a", 0.0, 0.18)
-	tween.tween_callback(bolt.queue_free)
+		Fx.spark(to, Fx.GLOW_COOL)
+	if points.size() >= 2:
+		Sound.play(&"chain", points[0])
+
+
+## A jagged two-layer bolt (wide soft glow + bright core) that crackles
+## for `life` seconds. Jitter scales with length so short arcs stay tight.
+static func bolt(from: Vector2, to: Vector2, life := 0.12, width := 1.0) -> void:
+	var length := from.distance_to(to)
+	var segments := clampi(int(length / 7.0), 2, 24)
+	var normal := (to - from).orthogonal().normalized()
+	var points := PackedVector2Array()
+	for s in segments + 1:
+		var t := float(s) / segments
+		var jitter := 0.0 if s == 0 or s == segments else randf_range(-1.0, 1.0) * clampf(length * 0.06, 1.5, 5.0)
+		points.append(from.lerp(to, t) + normal * jitter)
+	for layer in 2:
+		var line := ChainLightning.new()
+		line.points = points
+		line.width = width * (2.5 if layer == 0 else 1.0)
+		line.default_color = GLOW if layer == 0 else CORE
+		line.material = Fx.unshaded()
+		line.z_index = 8
+		line.joint_mode = Line2D.LINE_JOINT_SHARP
+		Fx.layer().add_child(line)
+		var tween := line.create_tween()
+		tween.tween_property(line, "modulate:a", 0.0, life)
+		tween.tween_callback(line.queue_free)

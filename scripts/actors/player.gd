@@ -69,6 +69,7 @@ var _flash_material := ShaderMaterial.new()
 var _afterimage_timer := 0.0
 var _orbitals: Array[Node2D] = []
 var _familiars: Array[Node2D] = []
+var _tesla: TeslaLinks
 var _dead := false
 var _time := 0.0
 var _moving := false
@@ -218,6 +219,10 @@ func _on_state_changed() -> void:
 	_update_mask()
 	_sync_orbitals()
 	_sync_familiars()
+	if state.stat(Stats.Stat.LINKS) > 0.0 and (_tesla == null or not is_instance_valid(_tesla)):
+		_tesla = TeslaLinks.new()
+		_tesla.player = self
+		add_child.call_deferred(_tesla)
 	# Remote players' deaths arrive through their synced state.
 	if not is_local and state.hp <= 0 and not _dead:
 		_die()

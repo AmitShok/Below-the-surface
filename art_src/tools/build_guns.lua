@@ -175,6 +175,16 @@ local GUNS = {
     "..kdddkkYk...........",
     "...kkk..k............",
   },
+  storm_coil = {
+    "........kkk....",
+    ".......kxCxk...",
+    "kkkkkkkkCwCkk..",
+    "kmmmyYyYyYkCxk.",
+    "kdmmyYyYyYkxwCk",
+    ".kddkkkkkkkCxk.",
+    "..kddk....kkk..",
+    "...kkk.........",
+  },
   seeker = {
     ".....kkkkkkkkkkkk..",
     "....kRRRRRRRRRRRRk.",

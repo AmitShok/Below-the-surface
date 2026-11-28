@@ -31,7 +31,7 @@ const STYLES := {
 	&"hunter_crossbow": "bolt",
 	&"boom_tube": "rocket", &"seeker": "rocket",
 	&"spark_wand": "magic", &"nova": "magic", &"bubbler": "magic",
-	&"ray_gun": "cell", &"zapper": "cell",
+	&"ray_gun": "cell", &"zapper": "cell", &"storm_coil": "cell",
 	&"dragon_breath": "fuel",
 }
 

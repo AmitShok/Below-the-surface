@@ -37,6 +37,7 @@ enum Stat {
 	ENEMY_SHOT_SPEED, ## multiplier on enemy bullet speed (base 1)
 	BOMB_IMMUNE,   ## > 0 = own explosions don't hurt
 	EXPLOSION_SIZE, ## multiplier on every explosion radius (base 1)
+	LINKS,         ## > 0 = your bullets are linked by damaging lightning
 }
 
 enum Mode { FLAT, PCT }
@@ -113,6 +114,7 @@ const LABELS := {
 	Stat.ENEMY_SHOT_SPEED: "Enemy shot speed",
 	Stat.BOMB_IMMUNE: "Bomb immunity",
 	Stat.EXPLOSION_SIZE: "Blast size",
+	Stat.LINKS: "Lightning links",
 }
 
 

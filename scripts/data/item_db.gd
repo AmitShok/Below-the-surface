@@ -118,6 +118,8 @@ const ITEMS := {
 		"desc": "Triple shot, damage up", "mods": [[S.EXTRA_SHOTS, F, 2.0], [S.DAMAGE, P, 0.3]] },
 	&"anvil": { "name": "Anvil", "quality": 4, "pools": ["treasure", "boss"], "icon": I + "Tool/Anvil.png",
 		"desc": "Colossal shots", "mods": [[S.DAMAGE, P, 1.0], [S.SHOT_SIZE, P, 0.7], [S.KNOCKBACK, P, 1.0], [S.FIRE_RATE, P, -0.25]] },
+	&"tesla_link": { "name": "Tesla Link", "quality": 3, "pools": ["treasure", "boss", "secret"], "icon": A + "tesla_link.png",
+		"desc": "Your shots are linked by lightning", "mods": [[S.LINKS, F, 1.0]] },
 	&"storm_hammer": { "name": "Storm Hammer", "quality": 4, "pools": ["boss", "secret"], "icon": I + "Tool/Hammer.png",
 		"desc": "Thunder and crits", "mods": [[S.CHAIN, F, 4.0], [S.CRIT_CHANCE, F, 0.2], [S.DAMAGE, P, 0.15]] },
 }

@@ -37,6 +37,7 @@ var _trail_timer := 0.0
 
 
 func _ready() -> void:
+	add_to_group(&"player_bullets")
 	collision_layer = 8          # player_shots
 	collision_mask = 4           # enemies
 	monitorable = false
@@ -166,6 +167,7 @@ func _finish(do_explode: bool) -> void:
 	if _spent:
 		return
 	_spent = true
+	remove_from_group(&"player_bullets")
 	if do_explode and explode > 0.0:
 		Explosion.blast(global_position, explode * explosion_scale, damage, shooter, false)
 	elif bullet_style != "flame":
