@@ -24,7 +24,13 @@ Open the folder in the Godot Project Manager and press **Run** (F5). The main sc
 
 ## Features
 
-- **Procedural floors.** Isaac-style growth on a 9x9 grid. Every floor has a start room, combat rooms, a treasure room, a shop and a boss room, plus a hidden secret room you blow open with a bomb. A floor has 10 to 18 rooms and gets bigger as you go deeper. 18 combat layouts (rocks, stone blocks, pits, spikes, crates) are randomly mirrored.
+- **Procedural floors.** Isaac-style growth on a 9x9 grid. Every floor has a start room, combat rooms, a treasure room, a shop and a boss room, plus a hidden secret room you blow open with a bomb. A floor has 10 to 18 rooms and gets bigger as you go deeper. 18 combat layouts (rocks, stone blocks, pits, spikes, crates) are randomly mirrored. Every run gets a new random seed, so the layout, rooms and loot are different each time.
+- **Floor omens.** Each floor may roll a curse or a blessing from the run seed, so co-op machines agree on it. The omen shows under the floor title.
+  - Curse of Darkness: your light shrinks.
+  - Curse of the Unknown: no map.
+  - Blood Moon: tougher monsters that drop more coins.
+  - Blessing of Plenty: more room loot.
+  - Blessing of Greed: cheaper shops.
 - **Room flow.** Doors lock until a room is cleared. Clearing a room charges active items and may drop a reward (coins, hearts, keys, bombs, ammo, armor, chests). The shop and later treasure rooms need a key. The camera frames one room at a time (zoom 3) and glides between rooms.
 - **4 floors of rising dread.** It is uneasy from the first room and terrifying by the last. A dread director (`scripts/world/horror.gd`) reads each floor's settings from `scripts/data/floor_themes.gd`.
 
@@ -43,22 +49,46 @@ Open the folder in the Godot Project Manager and press **Run** (F5). The main sc
   - Akaoni, Red Blade: dashes, sword waves, bullet walls
   - The Eye Below: aimed streams, double spirals, rings, summons
 - **16 monsters** (Ninja Adventure) across 8 behaviours: chaser, hopper, flyer, turret, gunner, charger, burrower, spinner. Their attacks are aimed shots, spreads, rings, bursts, spirals and homing orbs. HP scales with depth.
-- **49 items** in quality tiers 0 to 4. They cover stat ups, burn, freeze, chain lightning, homing, piercing, bouncing, splitting, explosive shots, orbiting shuriken, spirit familiars, flight, caltrops and HP/armor. There are 4 active items: a reroll die, Pan Flute, Book of Blanks and a D20. Stats stack with the Slime-Out rule: `final = (base + sum flat) * (1 + sum percent)`.
+- **51 items** in quality tiers 0 to 4 (Junk, Common, Rare, Epic, Legendary). Rarer tiers roll much less often. On floor 1 a treasure room gives a Legendary item about 3% of the time and an Epic one about 11%, and the odds rise a little each floor. They cover stat ups, burn, freeze, chain lightning, homing, piercing, bouncing, splitting, explosive shots, orbiting shuriken, spirit familiars, flight, caltrops and HP/armor. There are 4 active items: a reroll die, Pan Flute, Book of Blanks and a D20. Stats stack with the Slime-Out rule: `final = (base + sum flat) * (1 + sum percent)`.
+- **14 trinkets** (hand-drawn charms) with small, quirky effects. You carry one at a time, and picking up another drops the old one. They come from chests, rocks, room rewards and half of all shops, and show next to your counters. Some examples:
+  - Four-Leaf Clover: rarer items show up more often.
+  - Rusty Key: 1 in 3 locks open without using a key.
+  - Blood Vial: kills drop half hearts.
+  - Gold Tooth: shops are 25% cheaper.
+  - Lodestone: pickups fly to you.
+  - Treasure Map: chests hold more loot.
+- **Chests.**
+  - Brown chests are free and spill 2-3 everyday pickups, rarely a trinket.
+  - Gold chests need a key. They hold 4-6 valuable pickups (gold coins, full hearts, armor, keys), often a trinket, and in rare cases an item or a gun.
+- **Challenges and unlocks.** 11 challenges unlock items, guns and trinkets, for example kill 250 monsters, reach a 25 kill combo, open 5 locked chests or win a run. Locked things never appear in a run until their challenge is done. Progress is saved in `user://profile.json`.
+  - Unlockable items: Tesla Link, Bat Wings, Blood Pact and Holy Grail.
+  - Unlockable guns: Storm Coil, Gatling and Seeker Launcher.
+  - Unlockable trinkets: Four-Leaf Clover, Gold Tooth, Fuse Cap and Bone Charm.
+- **Codex** (main menu). Lists every item, gun and trinket:
+  - Things you have picked up are shown in full.
+  - Things you haven't found yet are dark silhouettes.
+  - Locked things have a padlock and name their challenge.
+  - A Challenges tab shows progress bars and rewards.
 - **Tesla Link** (quality 3) works like Isaac's Technology Zero. When you fire, the new shot links by lightning to your most recent shot still in flight. A lost link is never re-made (the shot hit something, expired or bounced), but later shots can still link to that shot, so a stream of bullets becomes a crackling chain. Familiar shots join in. Arcs deal 30% of the bullet's damage 15 times a second to anything they cross, with no length limit.
 - **18 synergies.** Owning certain item or gun pairs unlocks a bonus with a rainbow "SYNERGY!" popup, for example Napalm, Storm Front, Railgun, Faraday Cage (Tesla Link + Thunder Scroll) and Thunderstorm (Storm Coil + Tesla Link).
 - **19 guns** (4 starters + 15 found), drawn 1:1 in Aseprite. They include a pistol, revolver, crossbow, spark wand, SMG, shotgun, bubble gun, rifle, flamethrower, ricochet gun, splitter, rocket launcher, ray gun, zapper, star ring, gatling, homing launcher and the **Storm Coil**. The Storm Coil is a hitscan gun whose bolt hits the enemy nearest your aim and chains to 3 more. Found guns have limited ammo; ammo crates refill them. You carry up to 8 guns.
-- **Gungeon touches.** Dodge-roll i-frames with afterimages, armor that absorbs a hit and clears nearby bullets, a gun inventory, brown chests and key-locked chests.
-- **Isaac touches.** Half-heart health, coins/bombs/keys, pedestal item banners with quality colours, a pickup pose, a minimap with room icons (hold M for the full map), icons over the doors of treasure, shop, boss and secret rooms, rocks you can bomb, and shops.
+- **Gungeon touches.** Dodge-roll i-frames with afterimages, armor that absorbs a hit and clears nearby bullets, a gun inventory, free and key-locked chests.
+- **Isaac touches.** Half-heart health, coins/bombs/keys, pedestal item banners with quality colours, a pickup pose, a minimap with room icons and markers for items, chests and pickups left behind in visited rooms (hold M for the full map), icons over the doors of treasure, shop, boss and secret rooms, rocks you can bomb, and shops.
 - **4 heroes** (Ninja Adventure): Kaze the Ninja, Tetsu the Samurai, Rin the Hunter and Hiko the Sorcerer, each with their own hearts, starting gun and perk.
 - **Floor-start save.** Quitting mid-floor and pressing Continue rebuilds the same floor from its seed with the inventory you had when you arrived.
 - **Juice.** Screen shake with spring kick, hit-stop, hit flash, squash and stretch, dust, casings, muzzle flares and muzzle light, HDR glow, a CRT filter, damage numbers, an iris scene wipe and a low-health pulse. Also:
   - Kill combos build a counter with callouts and coin bursts.
   - Clearing a room gives slow-mo, a camera punch and a flash, plus a FLAWLESS bonus if nobody was hit.
-  - Monsters burst into goo in their own colour.
+  - Gore:
+    - Every hit sprays blood that lands as spatters.
+    - Deaths throw flesh and bone chunks that bounce, smear and stay, and leave a pool that seeps out.
+    - Wounded monsters drip, and walking through a pool leaves bloody footprints.
+    - Impacts kick up dust and chips instead of sparkles.
   - Coins and ammo are pulled toward you.
   - Enemies fade in through a summoning ring.
   - HUD counters pop, hearts shake and ripple, and low ammo blinks.
-- **Build viewer.** Hold I (gamepad Back) or pause to see every item, gun, stat and synergy you have, as in Isaac's pause screen. Select an item to read what it does.
+- **Flight.** Flying heroes grow flapping wings and hover above rocks and pits, drawn on top of them, with their shadow left on the ground.
+- **Build viewer.** Hold I (gamepad Back) or pause to see every item, gun, trinket, stat and synergy you have, as in Isaac's pause screen. Select an item to read what it does.
 - **Options** (audio, video, crosshair), plus a pause screen listing every player's stats, items and synergies.
 
 ## Co-op (couch and online, up to 4 players)
