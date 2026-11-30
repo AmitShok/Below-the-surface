@@ -78,6 +78,18 @@ func _ready() -> void:
 	if args.has("fire"):
 		Input.action_press(&"shoot")
 		await _frames(int(args.get("fire", "20")))
+	if args.has("bleed"):
+		# Hit every enemy a few times, then kill half of them.
+		var enemies := get_tree().get_nodes_in_group(&"enemies")
+		for round_i in 3:
+			for enemy in enemies:
+				if is_instance_valid(enemy):
+					enemy.call(&"take_damage", 1.0, Vector2.from_angle(randf() * TAU) * 40.0, round_i == 2, player)
+			await _frames(12)
+		for i in enemies.size():
+			if i % 2 == 0 and is_instance_valid(enemies[i]):
+				enemies[i].call(&"take_damage", 999.0, Vector2.RIGHT * 60.0, false, player)
+		await _frames(int(args.get("bleed", "20")))
 	if args.has("scare"):
 		var horror: Node = game.get(&"horror")
 		var locals: Array = [player]

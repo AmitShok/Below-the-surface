@@ -141,7 +141,11 @@ func _on_body_entered(body: Node2D) -> void:
 		if chain > 0:
 			ChainLightning.strike(body, damage * 0.6, chain, _hit, shooter)
 		Events.enemy_hit.emit(body, is_crit)
-	Fx.spark(global_position, _tint)
+	if body is Enemy or body is Boss:
+		if cosmetic:
+			Blood.spray(global_position, velocity, 3, body.get(&"room"))
+	else:
+		Fx.spark(global_position, _tint)
 	if split > 0 and not is_split:
 		_split()
 	if pierce > 0:

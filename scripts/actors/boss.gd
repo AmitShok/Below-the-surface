@@ -461,6 +461,7 @@ func take_damage(amount: float, _knock: Vector2, is_crit: bool, source: Node2D) 
 	_flash.set_shader_parameter(&"flash", 0.9)
 	create_tween().tween_method(func(v: float) -> void: _flash.set_shader_parameter(&"flash", v), 0.9, 0.0, 0.1)
 	DamageNumber.spawn(global_position + Vector2(0, -34), amount, is_crit)
+	Blood.spray(_center(), _knock, 5 if is_crit else 2, room)
 	Sound.play(&"enemy_crit" if is_crit else &"enemy_hit", global_position)
 	if puppet:
 		Net.request(&"rq_damage", [String(name), amount, Vector2.ZERO, is_crit])
@@ -554,8 +555,10 @@ func _die() -> void:
 	for i in 8:
 		tween.tween_callback(func() -> void:
 			Fx.explosion(_center() + Vector2(randf_range(-18, 18), randf_range(-16, 10)), 14.0)
+			Blood.spray(_center(), Vector2.ZERO, 6, room, PI, 1.5)
 			Sound.play(&"explosion", global_position))
 		tween.tween_interval(0.12)
+	tween.tween_callback(func() -> void: Blood.pool(global_position, room, 2.4))
 	tween.tween_property(_body, "scale", Vector2(1.8, 0.0), 0.25)
 	tween.tween_callback(func() -> void:
 		Events.boss_died.emit(self)

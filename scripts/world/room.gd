@@ -691,9 +691,6 @@ func get_door(dir: int) -> Door:
 
 # --- Dread decor (deterministic, so co-op players see the same) -----------------
 
-const GOO := preload("res://assets/art/goo.png")
-
-
 ## Old blood on the floor and, deeper down, warnings scrawled in it.
 func _build_dread() -> void:
 	if room_type == "start" and floor_number == 1:
@@ -703,12 +700,9 @@ func _build_dread() -> void:
 	var splats := rng.randi_range(0, int(theme.get("blood", 0)))
 	for i in splats:
 		var decal := Sprite2D.new()
-		var atlas := AtlasTexture.new()
-		atlas.atlas = GOO
-		atlas.region = Rect2(rng.randi_range(0, 2) * 16, 0, 16, 9)
-		decal.texture = atlas
-		decal.modulate = Color(0.32, 0.03, 0.05, rng.randf_range(0.5, 0.85))
-		decal.scale = Vector2.ONE * rng.randf_range(1.0, 2.4)
+		decal.texture = Blood.POOLS[rng.randi_range(0, 2)]
+		decal.modulate = Color(0.5, 0.36, 0.36, rng.randf_range(0.6, 0.9))
+		decal.scale = Vector2.ONE * rng.randf_range(0.8, 1.6)
 		decal.rotation = rng.randf_range(-PI, PI)
 		decal.z_index = -18
 		decal.position = Vector2(rng.randf_range(30, Geo.ROOM_W - 30), rng.randf_range(30, Geo.ROOM_H - 30))

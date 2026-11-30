@@ -319,7 +319,6 @@ func _fire_lightning(gun: Dictionary, d: Dictionary) -> void:
 			if state.stat(Stats.Stat.FREEZE) > randf():
 				target.call(&"chill", 1.6)
 			ChainLightning.strike(target, amount * 0.7, hops, hit, player)
-			Fx.spark(end, Fx.GLOW_COOL)
 		else:
 			# Nothing in reach: the bolt cracks into the nearest wall.
 			var dir := Vector2.from_angle(aim_angle + randf_range(-0.25, 0.25))

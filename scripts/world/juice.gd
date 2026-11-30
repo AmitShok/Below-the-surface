@@ -6,15 +6,10 @@ extends Node
 ##   milestones get big callouts (NICE / GREAT / RAMPAGE / UNSTOPPABLE ...),
 ## - the last kill of a room: slow-motion, a camera zoom punch and a flash,
 ## - FLAWLESS!: clear a fight without taking a hit -> bonus loot,
-## - gore: every death splats goo on the floor in the monster's own colour
-##   (floor decals, capped), plus chunks,
 ## - item / gun pickups: a short slow-mo beat with a white flash,
-## - crits: extra shake and a gold spark.
+## - crits: extra shake and a spurt of blood (Blood handles all gore).
 
 const COMBO_WINDOW := 2.4
-const GOO := preload("res://assets/art/goo.png")
-const DROPLET := preload("res://assets/art/droplet.png")
-const MAX_DECALS := 220
 const CALLOUTS := {
 	5: ["NICE!", Color("a8e070")],
 	10: ["GREAT!", Color("79b8ce")],
@@ -27,8 +22,6 @@ const CALLOUTS := {
 var game: Node
 var combo := 0
 var _combo_left := 0.0
-var _decals: Array[Node2D] = []
-var _colors := {}           # sheet path -> blood colour
 var _room_hit := {}         # room cell -> true once a player got hurt there
 
 
@@ -60,7 +53,6 @@ func _on_enemy_killed(enemy: Node2D) -> void:
 	_combo_left = COMBO_WINDOW
 	Sound.play(&"enemy_crit", at, 1.0 + minf(combo, 20) * 0.04)
 	Events.camera_kick.emit((at - _nearest_player_pos(at)).normalized() * 1.2)
-	_splat(enemy)
 	if CALLOUTS.has(combo):
 		var entry: Array = CALLOUTS[combo]
 		Events.callout.emit(entry[0], entry[1])
@@ -79,7 +71,7 @@ func _on_enemy_killed(enemy: Node2D) -> void:
 func _on_enemy_hit(enemy: Node2D, is_crit: bool) -> void:
 	if is_crit and is_instance_valid(enemy):
 		Events.screen_shake.emit(0.12)
-		Fx.spark(enemy.global_position + Vector2(0, -8), Fx.GLOW_WARM)
+		Blood.spray(enemy.global_position + Vector2(0, -8), Vector2.ZERO, 4, enemy.get(&"room"), PI, 1.3)
 
 
 func _nearest_player_pos(at: Vector2) -> Vector2:
@@ -131,63 +123,6 @@ func _on_item(_title: String, _subtitle: String, quality: int) -> void:
 	Events.slow_mo(0.35, 0.18 + quality * 0.04)
 	Events.screen_flash.emit(0.3 + quality * 0.08)
 	Events.camera_punch.emit(0.06 + quality * 0.02)
-
-
-# --- Gore ----------------------------------------------------------------------------
-
-## Goo splat + droplets in the monster's colour, left on the floor.
-func _splat(enemy: Node2D) -> void:
-	var color := _blood_color(enemy)
-	var at := enemy.global_position
-	var parent := enemy.get(&"room") as Node2D
-	if parent == null or not is_instance_valid(parent):
-		return
-	var decal := Sprite2D.new()
-	var atlas := AtlasTexture.new()
-	atlas.atlas = GOO
-	atlas.region = Rect2((randi() % 3) * 16, 0, 16, 9)
-	decal.texture = atlas
-	decal.modulate = Color(color.r * 0.8, color.g * 0.8, color.b * 0.8, 0.85)
-	decal.flip_h = randf() < 0.5
-	decal.rotation = randf_range(-0.4, 0.4)
-	decal.z_index = -9
-	decal.z_as_relative = false
-	decal.scale = Vector2.ONE * (1.6 if enemy is Boss else randf_range(0.9, 1.3))
-	parent.add_child(decal)
-	decal.global_position = at + Vector2(0, -2)
-	_decals.append(decal)
-	while _decals.size() > MAX_DECALS:
-		var old = _decals.pop_front()
-		if is_instance_valid(old):
-			old.queue_free()
-	for i in (14 if enemy is Boss else 5):
-		var velocity := Vector2.from_angle(randf() * TAU) * randf_range(30.0, 100.0)
-		Fx.debris(DROPLET, at + Vector2(0, -6), velocity, randf_range(50.0, 120.0), color)
-
-
-func _blood_color(enemy: Node2D) -> Color:
-	var def: Dictionary = enemy.get(&"def") if enemy.get(&"def") != null else {}
-	var key: String = def.get("sheet", "boss")
-	if _colors.has(key):
-		return _colors[key]
-	var color := Color(0.75, 0.15, 0.2)
-	if def.has("sheet"):
-		var image: Image = (load(def.sheet) as Texture2D).get_image()
-		image.convert(Image.FORMAT_RGBA8)
-		var sum := Vector3.ZERO
-		var count := 0
-		for y in 16:
-			for x in 16:
-				var c := image.get_pixel(x, y)
-				# Skip outlines and near-black so the colour is the body's.
-				if c.a > 0.5 and c.get_luminance() > 0.2:
-					sum += Vector3(c.r, c.g, c.b)
-					count += 1
-		if count > 0:
-			sum /= count
-			color = Color(sum.x, sum.y, sum.z).lerp(Color(0.6, 0.1, 0.12), 0.25)
-	_colors[key] = color
-	return color
 
 
 ## Online: a partner got hit (their machine reports it) - no FLAWLESS here.
