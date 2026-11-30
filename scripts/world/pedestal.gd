@@ -185,7 +185,7 @@ func take_for_remote() -> Array:
 static func grant(player: Node2D, type: String, id: StringName, cost: int, icon: Texture2D) -> StringName:
 	var state: PlayerState = player.get(&"state")
 	if cost > 0:
-		cost = ceili(cost * (1.0 - state.stat(Stats.Stat.SHOP_DISCOUNT)))
+		cost = ceili(cost * (1.0 - maxf(state.stat(Stats.Stat.SHOP_DISCOUNT), 0.3 if Run.omen() == "greed" else 0.0)))
 		state.coins = maxi(0, state.coins - cost)
 		Profile.add("purchases")
 		Sound.play(&"buy", player.global_position)
@@ -222,6 +222,8 @@ func effective_price() -> int:
 	if price <= 0:
 		return 0
 	var discount := 0.0
+	if Run.omen() == "greed":
+		discount = 0.3
 	for node in get_tree().get_nodes_in_group(&"players"):
 		if node.get(&"is_local"):
 			discount = maxf(discount, (node.get(&"state") as PlayerState).stat(Stats.Stat.SHOP_DISCOUNT))

@@ -49,3 +49,26 @@ const SCRAWLS := ["GET OUT", "TURN BACK", "IT SEES YOU", "NO ESCAPE", "DEEPER", 
 
 static func get_theme(floor_number: int) -> Dictionary:
 	return THEMES[clampi(floor_number - 1, 0, THEMES.size() - 1)]
+
+
+## Omens: each floor may roll a curse or a blessing (from the run seed, so
+## co-op machines agree), so no two runs play quite the same.
+const OMENS := {
+	"darkness": { "name": "CURSE OF DARKNESS", "desc": "Your light shrinks", "color": Color("8f3e56") },
+	"unknown": { "name": "CURSE OF THE UNKNOWN", "desc": "The map is lost", "color": Color("a5608b") },
+	"blood_moon": { "name": "BLOOD MOON", "desc": "Monsters are tougher, and richer", "color": Color("e0394c") },
+	"plenty": { "name": "BLESSING OF PLENTY", "desc": "Rooms give more loot", "color": Color("a8e070") },
+	"greed": { "name": "BLESSING OF GREED", "desc": "Shops are cheaper", "color": Color("ffe18d") },
+}
+
+
+static func omen_for(run_seed: int, floor_number: int) -> String:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([run_seed, floor_number, "omen"])
+	# Floor 1 is gentler; deeper floors lean towards curses.
+	if rng.randf() > (0.3 if floor_number == 1 else 0.5):
+		return ""
+	var curses := ["darkness", "unknown", "blood_moon"]
+	var blessings := ["plenty", "greed"]
+	var curse_chance := 0.35 + floor_number * 0.1
+	return curses[rng.randi() % curses.size()] if rng.randf() < curse_chance else blessings[rng.randi() % blessings.size()]

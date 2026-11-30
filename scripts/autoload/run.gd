@@ -172,3 +172,8 @@ func _read() -> Dictionary:
 	if typeof(parsed) != TYPE_DICTIONARY or int(parsed.get("version", 0)) != VERSION:
 		return {}
 	return parsed
+
+
+## This floor's curse / blessing id ("" = none).
+func omen() -> String:
+	return FloorThemes.omen_for(run_seed, floor_number)

@@ -538,7 +538,7 @@ func _room_reward() -> void:
 	var luck := 0.0
 	for node in get_tree().get_nodes_in_group(&"players"):
 		luck = maxf(luck, float(node.call(&"stat", Stats.Stat.LUCK)))
-	if randf() > 0.55 + luck * 0.05:
+	if randf() > 0.55 + luck * 0.05 + (0.25 if Run.omen() == "plenty" else 0.0):
 		return
 	var table := [["coin", 26], ["coin5", 6], ["heart_half", 10], ["heart", 6], ["key", 12], ["bomb", 12], ["ammo", 18], ["armor", 4], ["chest", 7], ["locked_chest", 4], ["trinket", 3]]
 	var total := 0

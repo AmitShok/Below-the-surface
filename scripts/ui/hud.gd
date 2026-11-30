@@ -181,6 +181,12 @@ func _process(delta: float) -> void:
 func _show_floor_banner() -> void:
 	_floor_banner.text = "FLOOR %d" % Run.floor_number
 	_floor_sub.text = String(FloorThemes.get_theme(Run.floor_number).name).to_upper()
+	var omen := Run.omen()
+	if omen != "":
+		var info: Dictionary = FloorThemes.OMENS[omen]
+		_floor_sub.text += "
+" + String(info.name)
+		Events.toast.emit(String(info.desc).to_upper())
 	_fade(_floor_banner, 0.4, 2.2, 0.8)
 	_fade(_floor_sub, 0.6, 2.0, 0.8)
 

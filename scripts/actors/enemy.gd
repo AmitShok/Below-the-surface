@@ -54,6 +54,8 @@ func setup(enemy_id: StringName, owner_room: Node2D, floor_value: int) -> void:
 	room = owner_room
 	floor_number = floor_value
 	max_hp = float(def.hp) * EnemyDB.hp_scale(floor_value)
+	if Run.omen() == "blood_moon":
+		max_hp *= 1.3
 	hp = max_hp
 
 
@@ -475,6 +477,8 @@ func _die(source: Node2D) -> void:
 	var coin_luck := 0.0
 	for node in get_tree().get_nodes_in_group(&"players"):
 		coin_luck = maxf(coin_luck, float(node.call(&"stat", Stats.Stat.COIN_LUCK)))
+	if Run.omen() == "blood_moon":
+		coin_luck += 0.08
 	if room and randf() < 0.04 + coin_luck:
 		room.call(&"drop_pickup", "coin", global_position)
 	var heart_drop := 0.0

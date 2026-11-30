@@ -75,9 +75,17 @@ func _draw() -> void:
 		_center = _center.lerp(target, 0.25) if _center != Vector2.ZERO else target
 		origin = Vector2i(_center.round())
 	var span := FloorMap.GRID if _big else WINDOW
+	# Curse of the Unknown: only the rooms players stand in.
+	var lost := Run.omen() == "unknown"
+	var here := {}
+	for player in game.get(&"players"):
+		if is_instance_valid(player):
+			here[player.get(&"cell")] = true
 	# Door links first (under the cells).
 	for key in map.doors:
 		var door: FloorMap.DoorInfo = map.doors[key]
+		if lost:
+			break
 		if door.hidden:
 			continue
 		var a: FloorMap.RoomInfo = map.rooms[door.a]
@@ -91,6 +99,8 @@ func _draw() -> void:
 	for cell in map.rooms:
 		var info: FloorMap.RoomInfo = map.rooms[cell]
 		if not info.visited and not info.seen:
+			continue
+		if lost and not here.has(cell):
 			continue
 		var pos := _cell_pos(cell, origin)
 		if not _inside(pos + CELL * 0.5, span):
@@ -113,6 +123,8 @@ func _draw() -> void:
 			var x0 := pos.x + (CELL.x - (shown * 6 - 1)) * 0.5
 			for i in shown:
 				draw_texture(_mini_icon(left[i]), Vector2(floorf(x0 + i * 6), pos.y + 3))
+	if lost:
+		Hud.outlined(self, get_theme_default_font(), Vector2(0, size.y - 4), "?", 8, Color("a5608b"), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 3)
 	# Players.
 	for player in game.get(&"players"):
 		if not is_instance_valid(player):

@@ -115,7 +115,7 @@ func _spawn_players() -> void:
 		player.name = "Player%d" % i
 		_world.add_child(player)
 		player.cell = FloorMap.START
-		player.set_light(float(theme.light))
+		player.set_light(float(theme.light) * (0.65 if Run.omen() == "darkness" else 1.0))
 		players.append(player)
 		if player.is_local:
 			state.synergy_unlocked.connect(_on_synergy)
