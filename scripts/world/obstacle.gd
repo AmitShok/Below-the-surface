@@ -85,7 +85,9 @@ func shatter() -> void:
 		Fx.debris(Blood.CHIP, global_position + Vector2(0, -8), Vector2.from_angle(randf() * TAU) * randf_range(30, 80), randf_range(40, 90), Color(0.7, 0.65, 0.6) if kind == "rock" else Color(0.8, 0.6, 0.4))
 	Fx.puff(global_position + Vector2(0, -8), Color(0.8, 0.75, 0.7, 0.8))
 	# Rocks sometimes hide a little something (Isaac tinted rocks, lite).
-	if room and randf() < (0.12 if kind == "rock" else 0.2):
+	if room and randf() < 0.025:
+		room.call(&"spawn_reward_pedestal", "trinket", global_position)
+	elif room and randf() < (0.12 if kind == "rock" else 0.2):
 		room.call(&"drop_pickup", ["coin", "coin", "bomb", "key", "heart_half"].pick_random(), global_position + Vector2(0, -6))
 	if room:
 		room.call(&"on_obstacle_removed", self)

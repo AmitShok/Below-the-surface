@@ -171,18 +171,23 @@ func _collect_fx() -> void:
 
 ## Coins and ammo get pulled to a nearby player (on their own machine).
 func _magnet(delta: float) -> void:
-	if not (kind.begins_with("coin") or kind == "ammo"):
-		return
+	var always := kind.begins_with("coin") or kind == "ammo"
 	var best: Node2D = null
-	var best_d := 34.0
+	var best_d := INF
+	var reach := 34.0
 	for node in get_tree().get_nodes_in_group(&"players"):
 		var player := node as Node2D
 		if not player.get(&"is_local") or not player.call(&"is_alive"):
 			continue
+		var magnet := float(player.call(&"stat", Stats.Stat.MAGNET))
+		# A Lodestone also pulls keys, bombs and armor (not hearts).
+		if not always and (magnet <= 1.0 or kind.begins_with("heart")):
+			continue
 		var d := global_position.distance_to(player.global_position)
-		if d < best_d:
+		if d < 34.0 * magnet and d < best_d:
 			best_d = d
 			best = player
+			reach = 34.0 * magnet
 	if best:
-		var pull := clampf((34.0 - best_d) * 9.0, 40.0, 260.0)
+		var pull := clampf((reach - best_d) * 9.0, 60.0, 260.0)
 		global_position = global_position.move_toward(best.global_position + Vector2(0, -2), pull * delta)

@@ -38,6 +38,12 @@ enum Stat {
 	BOMB_IMMUNE,   ## > 0 = own explosions don't hurt
 	EXPLOSION_SIZE, ## multiplier on every explosion radius (base 1)
 	LINKS,         ## > 0 = your bullets are linked by damaging lightning
+	RARITY,        ## rarer items roll more often (trinkets)
+	KEY_SAVER,     ## chance a lock opens without using a key
+	HEART_DROP,    ## chance a kill drops half a heart
+	SHOP_DISCOUNT, ## fraction off shop prices
+	CHEST_LUCK,    ## extra loot from chests
+	MAGNET,        ## pickup magnet range multiplier (base 1)
 }
 
 enum Mode { FLAT, PCT }
@@ -57,6 +63,7 @@ const BASE := {
 	Stat.SPREAD: 1.0,
 	Stat.ENEMY_SHOT_SPEED: 1.0,
 	Stat.EXPLOSION_SIZE: 1.0,
+	Stat.MAGNET: 1.0,
 }
 
 ## Multipliers that must never collapse to zero (or go negative).
@@ -78,6 +85,8 @@ const CAP := {
 	Stat.FREEZE: 0.6,
 	Stat.MOVE_SPEED: 150.0,
 	Stat.EXTRA_SHOTS: 8.0,
+	Stat.SHOP_DISCOUNT: 0.6,
+	Stat.KEY_SAVER: 0.8,
 }
 
 const CRIT_MULTIPLIER := 2.0
@@ -115,6 +124,12 @@ const LABELS := {
 	Stat.BOMB_IMMUNE: "Bomb immunity",
 	Stat.EXPLOSION_SIZE: "Blast size",
 	Stat.LINKS: "Lightning links",
+	Stat.RARITY: "Rare finds",
+	Stat.KEY_SAVER: "Free unlock",
+	Stat.HEART_DROP: "Heart drops",
+	Stat.SHOP_DISCOUNT: "Discount",
+	Stat.CHEST_LUCK: "Chest loot",
+	Stat.MAGNET: "Magnet",
 }
 
 

@@ -7,7 +7,7 @@ extends Area2D
 const DUNGEON := preload("res://assets/ninja/tiles/dungeon.png")
 const STAND := Vector2i(2, 3)
 
-## "item" | "gun" | "pickup" (shop consumables: heart, key, bomb, ammo, armor)
+## "item" | "gun" | "trinket" | "pickup" (shop consumables: heart, key, bomb, ammo, armor)
 var content_type := "item"
 var content_id: StringName
 var price := 0
@@ -20,6 +20,7 @@ var _price_label: Label
 var _time := 0.0
 var _cooldown := 0.6
 var _empty := false
+var _base_y := -22.0
 
 
 func set_content(type: String, id: StringName) -> void:
@@ -53,14 +54,16 @@ func _ready() -> void:
 		block.position = Vector2(0, -3)
 		body.add_child(block)
 		add_child(body)
+	if not show_stand:
+		_base_y = -12.0
 	_glow.texture = preload("res://assets/art/spark.png")
 	_glow.region_enabled = true
 	_glow.region_rect = Rect2(0, 0, 7, 7)
 	_glow.scale = Vector2(3, 3)
 	_glow.material = Fx.unshaded()
-	_glow.position = Vector2(0, -22)
+	_glow.position = Vector2(0, _base_y)
 	add_child(_glow)
-	_icon.position = Vector2(0, -22)
+	_icon.position = Vector2(0, _base_y)
 	_icon.material = Fx.unshaded()
 	add_child(_icon)
 	var shape := CollisionShape2D.new()
@@ -87,7 +90,7 @@ func _refresh() -> void:
 	_glow.visible = not _empty
 	if _price_label:
 		_price_label.visible = not _empty
-		_price_label.text = "%d c" % price
+		_price_label.text = "%d c" % effective_price()
 	if _empty:
 		return
 	var color := Color.WHITE
@@ -98,6 +101,9 @@ func _refresh() -> void:
 		"gun":
 			_icon.texture = GunDB.icon(content_id)
 			color = ItemDB.QUALITY_COLORS[int(GunDB.get_gun(content_id).quality)]
+		"trinket":
+			_icon.texture = TrinketDB.icon(content_id)
+			color = ItemDB.QUALITY_COLORS[int(TrinketDB.get_trinket(content_id).quality) + 1]
 		"pickup":
 			var def: Dictionary = Pickup.KINDS[String(content_id)]
 			var tex: Texture2D = load(def.tex)
@@ -118,15 +124,16 @@ func _refresh() -> void:
 func _physics_process(delta: float) -> void:
 	_time += delta
 	_cooldown -= delta
-	_icon.position.y = -22.0 + sin(_time * 2.5) * 2.0
+	_icon.position.y = _base_y + sin(_time * 2.5) * 2.0
 	_glow.position.y = _icon.position.y
 	_glow.rotation += delta * 0.8
 	if _price_label and price > 0:
 		var anyone_rich := false
 		for node in get_tree().get_nodes_in_group(&"players"):
-			if (node.get(&"state") as PlayerState).coins >= price:
+			if (node.get(&"state") as PlayerState).coins >= effective_price():
 				anyone_rich = true
 		_price_label.modulate = Color.WHITE if anyone_rich else Color(1, 0.5, 0.5)
+		_price_label.text = "%d c" % effective_price()
 	if _empty or _cooldown > 0.0:
 		return
 	for body in get_overlapping_bodies():
@@ -137,7 +144,7 @@ func _physics_process(delta: float) -> void:
 
 func _take(player: Node2D) -> void:
 	var state: PlayerState = player.get(&"state")
-	if price > 0 and state.coins < price:
+	if price > 0 and state.coins < effective_price():
 		_cooldown = 0.8
 		Events.toast.emit("NOT ENOUGH COINS")
 		Sound.play(&"empty_click", global_position)
@@ -157,7 +164,7 @@ func _take(player: Node2D) -> void:
 	price = 0
 	var dropped := grant(player, type, id, cost, _icon.texture)
 	if not dropped.is_empty():
-		set_content("item", dropped)
+		set_content("trinket" if type == "trinket" else "item", dropped)
 	if room:
 		Net.broadcast(&"net_pedestal_set", [room.get(&"cell"), String(name), content_type, content_id, 0])
 		room.call(&"on_pedestal_taken", self)
@@ -178,8 +185,12 @@ func take_for_remote() -> Array:
 static func grant(player: Node2D, type: String, id: StringName, cost: int, icon: Texture2D) -> StringName:
 	var state: PlayerState = player.get(&"state")
 	if cost > 0:
+		cost = ceili(cost * (1.0 - state.stat(Stats.Stat.SHOP_DISCOUNT)))
 		state.coins = maxi(0, state.coins - cost)
+		Profile.add("purchases")
 		Sound.play(&"buy", player.global_position)
+	if type != "pickup" and player.get(&"is_local"):
+		Profile.discover(id)
 	var dropped: StringName = &""
 	match type:
 		"item":
@@ -194,7 +205,24 @@ static func grant(player: Node2D, type: String, id: StringName, cost: int, icon:
 			Sound.play(&"gun_pick")
 			Events.item_banner.emit(gun.name, gun.desc, int(gun.quality))
 			player.call(&"celebrate", icon if icon else GunDB.icon(id))
+		"trinket":
+			var trinket := TrinketDB.get_trinket(id)
+			dropped = state.set_trinket(id)
+			Sound.play(&"item_pick")
+			Events.item_banner.emit(trinket.name, trinket.desc, int(trinket.quality) + 1)
+			player.call(&"celebrate", icon if icon else TrinketDB.icon(id))
 		"pickup":
 			Pickup.apply(String(id), state, player.global_position)
 	state.changed.emit()
 	return dropped
+
+
+## The price after the best shop discount any local player has.
+func effective_price() -> int:
+	if price <= 0:
+		return 0
+	var discount := 0.0
+	for node in get_tree().get_nodes_in_group(&"players"):
+		if node.get(&"is_local"):
+			discount = maxf(discount, (node.get(&"state") as PlayerState).stat(Stats.Stat.SHOP_DISCOUNT))
+	return ceili(price * (1.0 - discount))

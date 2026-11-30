@@ -64,7 +64,10 @@ func _try_unlock(player: Node2D) -> void:
 			_toast_cooldown = 1.5
 			Events.toast.emit("NEED A KEY")
 		return
-	state.keys -= 1
+	if randf() < state.stat(Stats.Stat.KEY_SAVER):
+		Events.toast.emit("FREE UNLOCK!")
+	else:
+		state.keys -= 1
 	state.changed.emit()
 	info.key_locked = false
 	Net.world_event("unlock", { "door": info.id })

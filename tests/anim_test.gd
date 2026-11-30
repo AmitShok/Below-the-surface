@@ -2,6 +2,7 @@ extends Node
 ## Entry scene for the animation contact sheet (anim_keeper.gd).
 
 func _ready() -> void:
+	Profile.use_test_profile()
 	var args := {}
 	for arg in OS.get_cmdline_user_args():
 		var parts := arg.split("=", true, 1)

@@ -8,6 +8,7 @@ var _fails := 0
 
 
 func _ready() -> void:
+	Profile.use_test_profile()
 	_test_items()
 	_test_guns()
 	_test_enemies()

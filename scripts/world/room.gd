@@ -292,7 +292,7 @@ func _build_shop() -> void:
 	bob.tween_property(keeper, "scale", Vector2(1.05, 0.95), 0.6)
 	bob.tween_property(keeper, "scale", Vector2.ONE, 0.6)
 	var y := 128.0
-	var xs := [96.0, 144.0, 192.0, 240.0]
+	var xs := [72.0, 120.0, 168.0, 216.0, 264.0]
 	var item: StringName = game.call(&"roll_item", "shop", _rng)
 	_add_pedestal("item", item, Vector2(xs[0], y), ItemDB.price(item))
 	var gun: StringName = game.call(&"roll_gun", _rng)
@@ -301,6 +301,12 @@ func _build_shop() -> void:
 	FloorMap._shuffle(goods, _rng)
 	for i in 2:
 		_add_pedestal("pickup", StringName(goods[i][0]), Vector2(xs[2 + i], y), int(goods[i][1]))
+	# Half the shops also sell a trinket.
+	if _rng.randf() < 0.5:
+		var trinket: StringName = game.call(&"roll_trinket", _rng)
+		_add_pedestal("trinket", trinket, Vector2(xs[4], y), [6, 9, 12][int(TrinketDB.get_trinket(trinket).quality)])
+	else:
+		_add_pedestal("pickup", StringName(goods[2][0]), Vector2(xs[4], y), int(goods[2][1]))
 
 
 ## Names of things built with the room are the same on every machine.
@@ -326,7 +332,14 @@ func spawn_reward_pedestal(type: String, world: Vector2) -> void:
 	if not Net.is_authority():
 		return
 	var local := to_local(world).clamp(Vector2(32, 40), Geo.ROOM_SIZE - Vector2(32, 24))
-	var id: StringName = game.call(&"roll_item", "treasure", _rng) if type == "item" else game.call(&"roll_gun", _rng)
+	var id: StringName
+	match type:
+		"item":
+			id = game.call(&"roll_item", "treasure", _rng)
+		"trinket":
+			id = game.call(&"roll_trinket", _rng)
+		_:
+			id = game.call(&"roll_gun", _rng)
 	var node_name: String = game.call(&"net_name", "ped")
 	_spawn_pedestal_local(node_name, type, id, local, false)
 	Net.broadcast(&"net_spawn_pedestal", [cell, node_name, type, id, local, false])
@@ -527,7 +540,7 @@ func _room_reward() -> void:
 		luck = maxf(luck, float(node.call(&"stat", Stats.Stat.LUCK)))
 	if randf() > 0.55 + luck * 0.05:
 		return
-	var table := [["coin", 26], ["coin5", 6], ["heart_half", 10], ["heart", 6], ["key", 12], ["bomb", 12], ["ammo", 18], ["armor", 4], ["chest", 7], ["locked_chest", 3]]
+	var table := [["coin", 26], ["coin5", 6], ["heart_half", 10], ["heart", 6], ["key", 12], ["bomb", 12], ["ammo", 18], ["armor", 4], ["chest", 7], ["locked_chest", 4], ["trinket", 3]]
 	var total := 0
 	for entry in table:
 		total += entry[1]
@@ -539,6 +552,9 @@ func _room_reward() -> void:
 			pick = entry[0]
 			break
 	var at := global_position + random_free_point(Vector2.INF, 0.0, 0.0, true)
+	if pick == "trinket":
+		spawn_reward_pedestal("trinket", at)
+		return
 	if pick == "chest" or pick == "locked_chest":
 		var node_name: String = game.call(&"net_name", "chest")
 		spawn_chest_local(node_name, pick == "locked_chest", to_local(at))

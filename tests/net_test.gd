@@ -3,6 +3,7 @@ extends Node
 ## and survives scene changes on the root).
 
 func _ready() -> void:
+	Profile.use_test_profile()
 	var args := {}
 	for arg in OS.get_cmdline_user_args():
 		var parts := arg.split("=", true, 1)

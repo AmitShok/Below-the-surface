@@ -106,8 +106,8 @@ static func icon(id: StringName) -> Texture2D:
 
 
 ## Random found gun (never a starter) for chests, shops and treasure rooms.
-static func roll(rng: RandomNumberGenerator, floor_number: int, luck: float, exclude: Array) -> StringName:
-	var quality := ItemDB.roll_quality(rng, "treasure", floor_number, luck)
+static func roll(rng: RandomNumberGenerator, floor_number: int, luck: float, exclude: Array, rarity := 0.0) -> StringName:
+	var quality := ItemDB.roll_quality(rng, "treasure", floor_number, luck, rarity)
 	for offset in [0, -1, 1, -2, 2, -3, 3, -4, 4]:
 		var q: int = quality + offset
 		if q < 0 or q > 4:

@@ -651,6 +651,7 @@ func _place_bomb() -> void:
 	state.bombs -= 1
 	state.changed.emit()
 	Bomb.place(global_position, self)
+	Profile.add("bombs")
 	Net.world_event("bomb", { "pos": global_position, "player": state.index })
 
 

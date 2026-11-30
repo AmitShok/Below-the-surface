@@ -15,6 +15,9 @@ var active := false
 var elapsed := 0.0
 ## Set when the run is won or lost (for the end screen).
 var outcome := ""
+## Items locked behind challenges for this run (the host's list online, so
+## every machine rolls the same things).
+var locked: Array = []
 
 
 func _ready() -> void:
@@ -48,8 +51,9 @@ func _process(delta: float) -> void:
 ## Starts a fresh run with one entry per player. An entry is a character id
 ## (solo) or { "character", "device" (couch: -1 keyboard, 0.. gamepad),
 ## "peer" (online owner), "name" }.
-func start_new(entries: Array, seed_value := 0) -> void:
+func start_new(entries: Array, seed_value := 0, locked_list = null) -> void:
 	run_seed = seed_value if seed_value != 0 else randi()
+	locked = locked_list if locked_list is Array else Profile.locked_ids()
 	floor_number = 1
 	elapsed = 0.0
 	outcome = ""
@@ -99,6 +103,7 @@ func save_floor_start() -> void:
 		"seed": run_seed,
 		"floor": floor_number,
 		"elapsed": elapsed,
+		"locked": locked.map(func(id) -> String: return String(id)),
 		"players": players.map(func(p: PlayerState) -> Dictionary: return p.to_dict()),
 		"saved_at": Time.get_datetime_string_from_system(),
 	}
@@ -123,6 +128,7 @@ func load_save() -> bool:
 	run_seed = int(data.seed)
 	floor_number = int(data.floor)
 	elapsed = float(data.get("elapsed", 0.0))
+	locked = (data.get("locked", Profile.locked_ids()) as Array).map(func(id) -> StringName: return StringName(id))
 	outcome = ""
 	players.clear()
 	for entry in data.players:
@@ -150,6 +156,11 @@ func save_summary() -> String:
 
 func end_run(result: String) -> void:
 	outcome = result
+	if result == "win":
+		Profile.add("wins")
+		for state in players:
+			if is_local(state):
+				Profile.add("wins_" + String(state.character))
 	active = false
 	delete_save()
 

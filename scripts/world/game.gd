@@ -57,6 +57,7 @@ func _ready() -> void:
 	theme = FloorThemes.get_theme(Run.floor_number)
 	map = FloorMap.generate(Run.floor_seed(), Run.floor_number)
 	Run.save_floor_start()
+	Profile.best("deepest", Run.floor_number)
 	_build_world()
 	_build_rooms()
 	_spawn_players()
@@ -345,6 +346,7 @@ func _update_low_health() -> void:
 ## history counts; offline the players' inventories are excluded too.
 func roll_item(pool: String, rng: RandomNumberGenerator) -> StringName:
 	var exclude := _placed.duplicate()
+	var rarity := 0.0
 	var luck := 0.0
 	if not Net.is_online():
 		for state in Run.players:
@@ -352,20 +354,38 @@ func roll_item(pool: String, rng: RandomNumberGenerator) -> StringName:
 			if state.active != &"":
 				exclude.append(state.active)
 			luck = maxf(luck, state.stat(Stats.Stat.LUCK))
-	var id := ItemDB.roll(rng, pool, Run.floor_number, luck, exclude)
+			rarity = maxf(rarity, state.stat(Stats.Stat.RARITY))
+	exclude.append_array(Run.locked)
+	var id := ItemDB.roll(rng, pool, Run.floor_number, luck, exclude, rarity)
 	_placed.append(id)
 	return id
 
 
 func roll_gun(rng: RandomNumberGenerator) -> StringName:
 	var exclude := _placed.duplicate()
+	var rarity := 0.0
 	var luck := 0.0
 	if not Net.is_online():
 		for state in Run.players:
 			for gun in state.guns:
 				exclude.append(gun.id)
 			luck = maxf(luck, state.stat(Stats.Stat.LUCK))
-	var id := GunDB.roll(rng, Run.floor_number, luck, exclude)
+			rarity = maxf(rarity, state.stat(Stats.Stat.RARITY))
+	exclude.append_array(Run.locked)
+	var id := GunDB.roll(rng, Run.floor_number, luck, exclude, rarity)
+	_placed.append(id)
+	return id
+
+
+func roll_trinket(rng: RandomNumberGenerator) -> StringName:
+	var exclude := _placed.duplicate()
+	var rarity := 0.0
+	if not Net.is_online():
+		for state in Run.players:
+			exclude.append(state.trinket)
+			rarity = maxf(rarity, state.stat(Stats.Stat.RARITY))
+	exclude.append_array(Run.locked)
+	var id := TrinketDB.roll(rng, exclude, rarity)
 	_placed.append(id)
 	return id
 
@@ -607,7 +627,7 @@ func net_grant_pedestal(index: int, type: String, id: StringName, price: int, ce
 		return
 	var dropped := Pedestal.grant(player, type, id, price, null)
 	if not dropped.is_empty():
-		Net.request(&"rq_pedestal_put", [cell, node_name, "item", dropped])
+		Net.request(&"rq_pedestal_put", [cell, node_name, "trinket" if type == "trinket" else "item", dropped])
 
 
 func net_spawn_chest(cell: Vector2i, node_name: String, locked: bool, local: Vector2) -> void:

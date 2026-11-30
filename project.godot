@@ -23,6 +23,7 @@ Settings="*res://scripts/autoload/settings.gd"
 Controls="*res://scripts/autoload/controls.gd"
 Sound="*res://scripts/autoload/sound.gd"
 SceneFader="*res://scripts/autoload/scene_fader.gd"
+Profile="*res://scripts/autoload/profile.gd"
 Run="*res://scripts/autoload/run.gd"
 Net="*res://scripts/autoload/net.gd"
 

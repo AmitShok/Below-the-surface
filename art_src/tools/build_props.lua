@@ -126,6 +126,44 @@ local CRACK = {
 L.save_grid(CRACK, out .. "doors/door_secret_hidden.png", src .. "doors/door_secret_hidden.aseprite", "crack")
 
 local ICONS = {
+  -- Leathery bat wings (item: Bat Wings, flight).
+  bat_wings = {
+    "................",
+    "................",
+    "k..............k",
+    "kk............kk",
+    "kuk...kkkk...kuk",
+    "kuuk.kuuuuk.kuuk",
+    "kuUuk.kUUk.kuUuk",
+    "kuUUukuUUukuUUuk",
+    "kuUUUuuwwuuUUUuk",
+    "kuUkUUuuuuUUkUuk",
+    "kukkkUUuuUUkkkuk",
+    "kk...kUkkUk...kk",
+    "k.....kk.kk....k",
+    "................",
+    "................",
+    "................",
+  },
+  -- A dagger dripping blood (item: Blood Pact).
+  blood_pact = {
+    "...........kk...",
+    "..........kwSk..",
+    ".........kwSk...",
+    "........kwSk....",
+    ".......kwSk.....",
+    "...k..kwRk......",
+    "...kkkwRRk......",
+    "....kRRRk.......",
+    "...kykkRkk......",
+    "..kyYk.kRk......",
+    ".kyYk...kR......",
+    ".kkk.....R......",
+    "................",
+    ".........R......",
+    "................",
+    "................",
+  },
   -- Two sparks joined by a bolt (item: Tesla Link, bullets linked by lightning).
   tesla_link = {
     "................",

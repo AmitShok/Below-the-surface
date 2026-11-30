@@ -7,6 +7,7 @@ var args := {}
 
 
 func _ready() -> void:
+	Profile.use_test_profile()
 	for arg in OS.get_cmdline_user_args():
 		var parts := arg.split("=", true, 1)
 		if parts.size() == 2:

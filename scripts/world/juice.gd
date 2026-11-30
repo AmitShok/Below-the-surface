@@ -31,6 +31,7 @@ func _ready() -> void:
 	Events.room_cleared.connect(_on_room_cleared)
 	Events.player_hurt.connect(_on_player_hurt)
 	Events.item_banner.connect(_on_item)
+	Events.boss_died.connect(_on_boss_died)
 
 
 func _process(delta: float) -> void:
@@ -51,6 +52,8 @@ func _on_enemy_killed(enemy: Node2D) -> void:
 	var at := enemy.global_position
 	combo += 1
 	_combo_left = COMBO_WINDOW
+	Profile.add("kills")
+	Profile.best("best_combo", combo)
 	Sound.play(&"enemy_crit", at, 1.0 + minf(combo, 20) * 0.04)
 	Events.camera_kick.emit((at - _nearest_player_pos(at)).normalized() * 1.2)
 	if CALLOUTS.has(combo):
@@ -112,6 +115,7 @@ func _on_room_cleared(room: Node2D) -> void:
 	if fought and not _room_hit.has(cell):
 		if here:
 			Events.callout.emit("FLAWLESS!", Color("ffe18d"))
+			Profile.add("flawless")
 			Sound.play(&"secret")
 		if Net.is_authority():
 			var center: Vector2 = room.global_position + Geo.ROOM_SIZE * 0.5
@@ -128,3 +132,9 @@ func _on_item(_title: String, _subtitle: String, quality: int) -> void:
 ## Online: a partner got hit (their machine reports it) - no FLAWLESS here.
 func mark_hurt(cell: Vector2i) -> void:
 	_room_hit[cell] = true
+
+
+func _on_boss_died(_boss: Node2D) -> void:
+	Profile.add("bosses")
+	if Run.players.size() > 1:
+		Profile.add("coop_bosses")

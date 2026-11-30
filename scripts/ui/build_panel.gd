@@ -36,7 +36,7 @@ func set_state(player_state: PlayerState) -> void:
 
 
 func _entry_count() -> int:
-	return state.items.size() + state.guns.size() if state else 0
+	return state.items.size() + state.guns.size() + (1 if state and state.trinket != &"" else 0) if state else 0
 
 
 func _rebuild_entries() -> void:
@@ -45,6 +45,8 @@ func _rebuild_entries() -> void:
 		_entries.append(["item", id])
 	for gun in state.guns:
 		_entries.append(["gun", gun.id])
+	if state.trinket != &"":
+		_entries.append(["trinket", state.trinket])
 
 
 func _process(delta: float) -> void:
@@ -78,6 +80,8 @@ func _slot_rect(i: int) -> Rect2:
 	var items := state.items.size()
 	if i < items:
 		return Rect2(Vector2(8 + (i % PER_ROW) * (SLOT + 2), 26 + mini(i / PER_ROW, 2) * (SLOT + 2)), Vector2(SLOT, SLOT))
+	if i >= items + state.guns.size():
+		return Rect2(Vector2(SIZE.x - 8 - SLOT, 4), Vector2(SLOT, SLOT))
 	var g := i - items
 	return Rect2(Vector2(8 + g * 27, 96), Vector2(25, SLOT))
 
@@ -103,6 +107,9 @@ func _draw() -> void:
 			var item := ItemDB.get_item(entry[1])
 			quality = int(item.quality)
 			tex = ItemDB.icon(entry[1])
+		elif entry[0] == "trinket":
+			quality = int(TrinketDB.get_trinket(entry[1]).quality) + 1
+			tex = TrinketDB.icon(entry[1])
 		else:
 			quality = int(GunDB.get_gun(entry[1]).quality)
 			tex = GunDB.icon(entry[1])
@@ -118,6 +125,9 @@ func _draw() -> void:
 			var pulse := 0.6 + 0.4 * sin(_time * 8.0)
 			draw_rect(rect.grow(2), Color(1, 1, 1, pulse), false)
 	Hud.outlined(self, font, Vector2(8, 91), "GUNS", 8, Wood.MUTED)
+	Hud.outlined(self, font, Vector2(SIZE.x - 12 - SLOT - 40, 13), "TRINKET", 8, Wood.MUTED)
+	if state.trinket == &"":
+		draw_rect(Rect2(Vector2(SIZE.x - 8 - SLOT, 4), Vector2(SLOT, SLOT)), Color("3b3643"), false)
 	Hud.outlined(self, font, Vector2(8, 123), "STATS", 8, Wood.MUTED)
 	# Detail line for the selected entry (or the newest item).
 	var detail_index := _selected if interactive or _hover >= 0 else state.items.size() - 1
@@ -133,6 +143,11 @@ func _draw() -> void:
 			quality = int(item.quality)
 			for mod in item.get("mods", []):
 				desc += "  " + Stats.describe(mod)
+		elif entry[0] == "trinket":
+			var trinket := TrinketDB.get_trinket(entry[1])
+			title = trinket.name + "  (trinket)"
+			desc = trinket.desc
+			quality = int(trinket.quality) + 1
 		else:
 			var gun := GunDB.get_gun(entry[1])
 			title = gun.name

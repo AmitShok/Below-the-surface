@@ -51,6 +51,8 @@ func _ready() -> void:
 		player.get(&"state").call(&"add_item", StringName(item))
 	for gun in String(args.get("guns", "")).split(",", false):
 		player.get(&"state").call(&"add_gun", StringName(gun))
+	if args.has("trinket"):
+		player.get(&"state").call(&"set_trinket", StringName(args.trinket))
 	var target := FloorMap.START
 	match scenario:
 		"combat", "boss", "shop", "treasure", "split":

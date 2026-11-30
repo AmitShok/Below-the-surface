@@ -10,6 +10,7 @@ var _log: Array[String] = []
 
 
 func _ready() -> void:
+	Profile.use_test_profile()
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var keeper := Node.new()
 	keeper.set_script(load("res://tests/smoke_keeper.gd"))

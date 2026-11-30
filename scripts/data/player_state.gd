@@ -35,6 +35,7 @@ var active_charge := 0
 var guns: Array[Dictionary] = []
 var gun_index := 0
 var synergies: Array[StringName] = []
+var trinket: StringName = &""
 var kills := 0
 
 var _mods_cache: Array = []
@@ -68,6 +69,8 @@ func modifiers() -> Array:
 		mods.append_array(ItemDB.get_item(id).get("mods", []))
 	for id in synergies:
 		mods.append_array(SynergyDB.SYNERGIES[id].get("mods", []))
+	if trinket != &"":
+		mods.append_array(TrinketDB.get_trinket(trinket).mods)
 	_mods_cache = mods
 	_cache_dirty = false
 	return mods
@@ -267,6 +270,7 @@ func to_dict() -> Dictionary:
 		"items": items.map(func(id: StringName) -> String: return String(id)),
 		"active": String(active), "active_charge": active_charge,
 		"guns": gun_list, "gun_index": gun_index, "kills": kills,
+		"trinket": String(trinket),
 	}
 
 
@@ -295,6 +299,8 @@ static func from_dict(data: Dictionary) -> PlayerState:
 		state.add_gun(CharacterDB.get_character(state.character).gun, false)
 	state.gun_index = clampi(int(data.get("gun_index", 0)), 0, state.guns.size() - 1)
 	state.kills = int(data.get("kills", 0))
+	var trinket_id := StringName(data.get("trinket", ""))
+	state.trinket = trinket_id if TrinketDB.TRINKETS.has(trinket_id) else &""
 	# Synergies are derived from what is owned, without re-applying picks.
 	for id in SynergyDB.active_for(state.owned_ids()):
 		state.synergies.append(id)
@@ -317,6 +323,16 @@ func apply_remote_dict(data: Dictionary) -> void:
 	guns = fresh.guns
 	gun_index = fresh.gun_index
 	kills = fresh.kills
+	trinket = fresh.trinket
 	synergies = fresh.synergies
 	_cache_dirty = true
 	changed.emit()
+
+
+## Holds `id` as the trinket; returns the one it replaces (to drop), or "".
+func set_trinket(id: StringName) -> StringName:
+	var old := trinket
+	trinket = id
+	_cache_dirty = true
+	changed.emit()
+	return old

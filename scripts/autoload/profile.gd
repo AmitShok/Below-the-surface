@@ -1,0 +1,160 @@
+extends Node
+## Lifetime progress across runs (autoload "Profile"), saved to
+## user://profile.json: what you've discovered (for the Codex), lifetime
+## counters and bests, and which challenges are done (unlocking items).
+
+signal unlocked(challenge: Dictionary)
+signal discovered(id: StringName)
+
+const PATH := "user://profile.json"
+
+var found := {}        # String id -> true (items, guns, trinkets)
+var counters := {}     # String -> int
+var done := {}         # challenge id -> true
+var _dirty := false
+var _save_left := 0.0
+## Tests set this so they never touch the real profile.
+var disabled := false
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	if OS.get_cmdline_user_args().has("--fresh-profile") or OS.get_cmdline_args().has("--fresh-profile"):
+		disabled = true
+	load_profile()
+
+
+func _process(delta: float) -> void:
+	if _dirty:
+		_save_left -= delta
+		if _save_left <= 0.0:
+			save()
+
+
+func _exit_tree() -> void:
+	if _dirty:
+		save()
+
+
+# --- Discoveries ---------------------------------------------------------------------
+
+func discover(id: StringName) -> void:
+	if id.is_empty() or found.has(String(id)):
+		return
+	found[String(id)] = true
+	discovered.emit(id)
+	_mark()
+
+
+func is_found(id: StringName) -> bool:
+	return found.has(String(id))
+
+
+# --- Counters & challenges -------------------------------------------------------------
+
+func add(counter: String, amount := 1) -> void:
+	counters[counter] = int(counters.get(counter, 0)) + amount
+	_mark()
+	_check()
+
+
+## Keeps the best value seen (combos, deepest floor).
+func best(counter: String, value: int) -> void:
+	if value <= int(counters.get(counter, 0)):
+		return
+	counters[counter] = value
+	_mark()
+	_check()
+
+
+func count(counter: String) -> int:
+	return int(counters.get(counter, 0))
+
+
+func is_done(challenge_id: String) -> bool:
+	return done.has(challenge_id)
+
+
+func is_unlocked(id: StringName) -> bool:
+	var challenge := ChallengeDB.for_id(id)
+	return challenge.is_empty() or done.has(challenge.id)
+
+
+## Ids that must not appear in a run yet.
+func locked_ids() -> Array:
+	var ids := []
+	for challenge in ChallengeDB.CHALLENGES:
+		if not done.has(challenge.id):
+			ids.append_array(challenge.unlocks)
+	return ids
+
+
+func _check() -> void:
+	for challenge in ChallengeDB.CHALLENGES:
+		if done.has(challenge.id):
+			continue
+		if count(challenge.counter) >= int(challenge.goal):
+			done[challenge.id] = true
+			_mark()
+			unlocked.emit(challenge)
+			for id in challenge.unlocks:
+				Events.callout.emit("UNLOCKED!", Color("ffe18d"))
+				Events.toast.emit("NEW: %s" % name_of(id))
+			Sound.play(&"secret")
+
+
+## Display name for any item / gun / trinket id.
+static func name_of(id: StringName) -> String:
+	if ItemDB.ITEMS.has(id):
+		return ItemDB.ITEMS[id].name
+	if GunDB.GUNS.has(id):
+		return GunDB.GUNS[id].name
+	if TrinketDB.TRINKETS.has(id):
+		return TrinketDB.TRINKETS[id].name
+	return String(id)
+
+
+# --- Save ------------------------------------------------------------------------------
+
+func _mark() -> void:
+	_dirty = true
+	_save_left = 1.0
+
+
+func save() -> void:
+	_dirty = false
+	if disabled:
+		return
+	var file := FileAccess.open(PATH, FileAccess.WRITE)
+	if file:
+		file.store_string(JSON.stringify({ "found": found, "counters": counters, "done": done }))
+
+
+func load_profile() -> void:
+	found = {}
+	counters = {}
+	done = {}
+	if disabled or not FileAccess.file_exists(PATH):
+		return
+	var data = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	if data is Dictionary:
+		found = data.get("found", {})
+		counters = data.get("counters", {})
+		done = data.get("done", {})
+
+
+## Wipes everything (Options -> reset progress, tests).
+func reset() -> void:
+	found = {}
+	counters = {}
+	done = {}
+	_mark()
+
+
+## Tests: a blank, never-saved profile (the player's real one is untouched).
+func use_test_profile() -> void:
+	disabled = true
+	found = {}
+	counters = {}
+	done = {}
+	_dirty = false

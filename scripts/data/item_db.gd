@@ -111,6 +111,10 @@ const ITEMS := {
 		"desc": "Reroll every pickup in the room", "mods": [], "active": { "effect": "reroll_pickups", "charge": 3 } },
 	&"war_drum": { "name": "War Scroll", "quality": 3, "pools": ["treasure", "boss"], "icon": I + "Scroll/Scroll.png",
 		"desc": "Crits more often", "mods": [[S.CRIT_CHANCE, F, 0.15], [S.DAMAGE, P, 0.1]] },
+	&"bat_wings": { "name": "Bat Wings", "quality": 3, "pools": ["treasure", "boss", "secret"], "icon": A + "bat_wings.png",
+		"desc": "Flight", "mods": [[S.FLIGHT, F, 1.0], [S.MOVE_SPEED, P, 0.05]] },
+	&"blood_pact": { "name": "Blood Pact", "quality": 3, "pools": ["treasure", "boss", "secret"], "icon": A + "blood_pact.png",
+		"desc": "Damage up, kills drop hearts", "mods": [[S.DAMAGE, P, 0.35], [S.HEART_DROP, F, 0.04]] },
 	# --- Quality 4 ------------------------------------------------------------
 	&"holy_grail": { "name": "Holy Grail", "quality": 4, "pools": ["boss", "secret"], "icon": I + "Treasure/GoldCup.png",
 		"desc": "Flight, everything up", "mods": [[S.FLIGHT, F, 1.0], [S.DAMAGE, P, 0.2], [S.FIRE_RATE, P, 0.15], [S.MOVE_SPEED, P, 0.1]], "pick": { "hearts": 1, "heal": 99 } },
@@ -134,8 +138,11 @@ static func is_active(id: StringName) -> bool:
 
 
 ## Weighted quality roll for a pool. Deeper floors and luck push it upward.
-static func roll_quality(rng: RandomNumberGenerator, pool: String, floor_number: int, luck: float) -> int:
-	var weights := [16.0, 34.0, 30.0, 12.0 + floor_number * 2.5, 3.0 + floor_number * 1.5]
+## Rarer qualities are much less likely: on floor 1 a treasure room gives
+## Common 20%, Uncommon 39%, Rare 28%, Epic 11%, Legendary 3%. Deeper
+## floors, luck and the RARITY stat (trinkets) push the odds upward.
+static func roll_quality(rng: RandomNumberGenerator, pool: String, floor_number: int, luck: float, rarity := 0.0) -> int:
+	var weights := [20.0, 38.0, 28.0, 9.0 + floor_number * 1.5, 1.8 + floor_number * 0.8]
 	match pool:
 		"boss":
 			weights = [0.0, 10.0, 40.0, 30.0 + floor_number * 3.0, 8.0 + floor_number * 2.0]
@@ -145,6 +152,11 @@ static func roll_quality(rng: RandomNumberGenerator, pool: String, floor_number:
 			weights = [18.0, 40.0, 30.0, 10.0, 2.0]
 	for q in range(3, 5):
 		weights[q] += maxf(luck, 0.0) * 2.0
+	if rarity > 0.0:
+		weights[0] *= 1.0 / (1.0 + rarity)
+		weights[2] *= 1.0 + rarity * 0.4
+		weights[3] *= 1.0 + rarity * 0.8
+		weights[4] *= 1.0 + rarity * 1.2
 	var total := 0.0
 	for w in weights:
 		total += w
@@ -157,8 +169,8 @@ static func roll_quality(rng: RandomNumberGenerator, pool: String, floor_number:
 
 
 ## Picks an item for `pool`, avoiding `exclude` (owned / already on the floor).
-static func roll(rng: RandomNumberGenerator, pool: String, floor_number: int, luck: float, exclude: Array) -> StringName:
-	var quality := roll_quality(rng, pool, floor_number, luck)
+static func roll(rng: RandomNumberGenerator, pool: String, floor_number: int, luck: float, exclude: Array, rarity := 0.0) -> StringName:
+	var quality := roll_quality(rng, pool, floor_number, luck, rarity)
 	# Walk down (then up) the quality ladder until something is available.
 	for offset in [0, -1, 1, -2, 2, -3, 3, -4, 4]:
 		var q: int = quality + offset

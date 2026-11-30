@@ -477,6 +477,11 @@ func _die(source: Node2D) -> void:
 		coin_luck = maxf(coin_luck, float(node.call(&"stat", Stats.Stat.COIN_LUCK)))
 	if room and randf() < 0.04 + coin_luck:
 		room.call(&"drop_pickup", "coin", global_position)
+	var heart_drop := 0.0
+	for node in get_tree().get_nodes_in_group(&"players"):
+		heart_drop = maxf(heart_drop, float(node.call(&"stat", Stats.Stat.HEART_DROP)))
+	if room and randf() < heart_drop:
+		room.call(&"drop_pickup", "heart_half", global_position)
 
 
 ## Death visuals (host: real death; client: the host said it died).

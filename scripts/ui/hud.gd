@@ -325,6 +325,9 @@ class PlayerPanel extends Control:
 		_counter(font, Hud.COIN, state.coins, 0.0, row + 1, "coins")
 		_counter(font, Hud.BOMB, state.bombs, 30.0, row - 2, "bombs")
 		_counter(font, Hud.KEY, state.keys, 62.0, row + 1, "keys")
+		# Trinket after the counters.
+		if state.trinket != &"":
+			draw_texture(TrinketDB.icon(state.trinket), Vector2(_x(92.0, 16.0), row - 3))
 		# Gun.
 		var gun := state.current_gun()
 		if gun.is_empty():

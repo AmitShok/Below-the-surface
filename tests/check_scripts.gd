@@ -3,6 +3,7 @@ extends Node
 ## Runs as a scene so autoloads exist:
 ##   godot --headless --path . res://tests/check_scripts.tscn
 func _ready() -> void:
+	Profile.use_test_profile()
 	var failed := 0
 	var count := 0
 	for path in _scripts("res://scripts"):
