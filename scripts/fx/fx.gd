@@ -56,8 +56,17 @@ static func muzzle_flare(at: Vector2, angle: float) -> void:
 	one_shot(MUZZLE_FLARE, Vector2i(9, 9), 30.0, at, GLOW_WARM, angle)
 
 
-static func spark(at: Vector2, tint := GLOW_WARM) -> void:
-	one_shot(SPARK, Vector2i(7, 7), 30.0, at, tint, randf() * TAU)
+## An impact: a dull puff of dust and a couple of chips (no glitter).
+static func spark(at: Vector2, _tint := GLOW_WARM) -> void:
+	var sprite := one_shot(SMOKE_PUFF, Vector2i(7, 7), 18.0, at, Color(0.55, 0.5, 0.48, 0.55), randf() * TAU)
+	sprite.material = null
+	sprite.scale = Vector2.ONE * 0.7
+	Blood.chips(at, Color(0.55, 0.5, 0.47), 2)
+
+
+## Electric crackle (lightning only).
+static func zap(at: Vector2) -> void:
+	one_shot(SPARK, Vector2i(7, 7), 30.0, at, Color(1.1, 1.5, 1.8), randf() * TAU)
 
 
 static func puff(at: Vector2, tint := Color(1, 1, 1, 0.85)) -> void:
@@ -126,10 +135,9 @@ static func debris(texture: Texture2D, at: Vector2, velocity: Vector2, up_speed:
 
 
 ## Little coloured chunks when something dies.
-static func gibs(at: Vector2, tint: Color, count := 6) -> void:
-	for i in count:
-		var velocity := Vector2.from_angle(randf() * TAU) * randf_range(30.0, 90.0)
-		debris(SPARK, at, velocity, randf_range(40.0, 110.0), tint)
+static func gibs(at: Vector2, _tint: Color, count := 6) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	Blood.spray(at, Vector2.ZERO, count * 2, tree.current_scene as Node2D, PI)
 
 
 ## A white flash ring that expands (blanks, boss phase changes).
@@ -155,11 +163,10 @@ static func light_flash(at: Vector2, radius_scale: float, color: Color, duration
 
 
 ## A pulsing summoning ring on the floor while a monster materialises.
-static func summon_ring(at: Vector2, duration: float, color := Color(2.0, 0.4, 0.5)) -> void:
+static func summon_ring(at: Vector2, duration: float, color := Color(0.5, 0.04, 0.07, 0.85)) -> void:
 	var ring := Line2D.new()
-	ring.width = 1.0
+	ring.width = 1.5
 	ring.default_color = color
-	ring.material = unshaded()
 	ring.z_index = -8
 	for i in 17:
 		var angle := TAU * i / 16.0

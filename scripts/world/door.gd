@@ -69,7 +69,7 @@ func _try_unlock(player: Node2D) -> void:
 	info.key_locked = false
 	Net.world_event("unlock", { "door": info.id })
 	Sound.play(&"unlock", global_position)
-	Fx.spark(global_position, Fx.GLOW_WARM)
+	Fx.dust(global_position)
 
 
 ## Kind of door art seen from this room (the special room's colours show

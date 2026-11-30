@@ -99,7 +99,7 @@ func _ready() -> void:
 	_body.scale = Vector2(0.2, 1.6) * _body.scale
 	var target := Vector2.ONE * (1.25 if def.get("big", false) else 1.0)
 	create_tween().tween_property(_body, "scale", target, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	Fx.poof(global_position + Vector2(0, -6), Color(1, 1, 1, 0.8))
+	Fx.puff(global_position + Vector2(0, -6), Color(0.25, 0.18, 0.2, 0.8))
 	Fx.summon_ring(global_position, ACTIVATE_DELAY)
 	_body.modulate.a = 0.0
 	create_tween().tween_property(_body, "modulate:a", 1.0, ACTIVATE_DELAY * 0.8)
@@ -138,6 +138,9 @@ func _physics_process(delta: float) -> void:
 		_puppet_tick(delta)
 		return
 	_tick_status(delta)
+	# Wounded monsters bleed as they move.
+	if hp < max_hp * 0.6 and randf() < delta * (4.0 if hp < max_hp * 0.3 else 1.6):
+		Blood.drip(global_position + Vector2(randf_range(-4, 4), -8), room)
 	if _wake > 0.0:
 		_wake -= delta
 		_animate(Vector2.ZERO)

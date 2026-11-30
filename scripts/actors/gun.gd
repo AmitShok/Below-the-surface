@@ -327,7 +327,7 @@ func _fire_lightning(gun: Dictionary, d: Dictionary) -> void:
 			var ray := get_world_2d().direct_space_state.intersect_ray(query)
 			if not ray.is_empty():
 				end = ray.position
-			Fx.spark(end, Fx.GLOW_COOL)
+			Fx.zap(end)
 		ChainLightning.bolt(origin, end, 0.14, 1.0)
 		bolts.append([origin, end])
 	gun.mag -= 1

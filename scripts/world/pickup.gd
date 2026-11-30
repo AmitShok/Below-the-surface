@@ -162,7 +162,6 @@ func _collect_fx() -> void:
 		return
 	collectable = false
 	set_deferred(&"monitoring", false)
-	Fx.spark(global_position + Vector2(0, -6), Fx.GLOW_WARM)
 	var tween := create_tween().set_parallel()
 	tween.tween_property(_sprite, "position:y", -20.0, 0.18)
 	tween.tween_property(_sprite, "scale", Vector2(1.6, 0.4), 0.18)

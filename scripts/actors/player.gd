@@ -244,6 +244,7 @@ func _on_state_changed() -> void:
 
 func _physics_process(delta: float) -> void:
 	_time += delta
+	_footprints()
 	if not is_local:
 		_puppet(delta)
 		_animate(delta)
@@ -576,7 +577,7 @@ func hurt(amount: int, from: Vector2) -> bool:
 		EnemyBullet.clear_all(global_position, 50.0)
 	else:
 		Sound.play(&"player_hurt", global_position)
-		Fx.gibs(global_position + Vector2(0, -6), Color(1.8, 0.3, 0.3), 5)
+		Blood.spray(global_position + Vector2(0, -6), Vector2.ZERO, 8, room_node(), PI)
 	if result == "dead":
 		_die()
 	return true
@@ -744,3 +745,44 @@ func _draw_reload_bar() -> void:
 ## Horror director: dims / kills this player's light (flickers, blackouts).
 func set_light_mult(mult: float) -> void:
 	_light.energy = 1.1 * mult
+
+
+# --- Gore -------------------------------------------------------------------------------
+
+var _bloody := 0.0
+var _print_from := Vector2.INF
+var _print_side := 1.0
+var _wet_check := 0.0
+
+
+## The Room node this player is standing in (blood stains go there).
+func room_node() -> Node2D:
+	var game := get_tree().current_scene
+	return game.call(&"room_node", cell) if game and game.has_method(&"room_node") else null
+
+
+## Walk through a fresh blood pool and you track red footprints for a while.
+func _footprints() -> void:
+	_wet_check -= get_physics_process_delta_time()
+	if _wet_check <= 0.0:
+		_wet_check = 0.1
+		if Blood.is_wet(global_position):
+			_bloody = 1.0
+	if _print_from == Vector2.INF or global_position.distance_to(_print_from) > 40.0:
+		_print_from = global_position
+		return
+	if _bloody <= 0.0 or _roll_left > 0.0 or is_flying():
+		_print_from = global_position
+		return
+	var step := global_position - _print_from
+	if step.length() < 7.0:
+		return
+	_print_side = -_print_side
+	var side := step.normalized().orthogonal() * 2.0 * _print_side
+	Blood.footprint(global_position + side, step.angle(), _bloody, room_node())
+	_bloody -= 0.07
+	_print_from = global_position
+
+
+func is_flying() -> bool:
+	return state != null and state.stat(Stats.Stat.FLIGHT) > 0.0

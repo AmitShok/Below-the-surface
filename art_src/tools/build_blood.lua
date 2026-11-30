@@ -10,6 +10,9 @@ L.palette["1"] = "2e080f" -- dried, almost black
 L.palette["2"] = "560c18" -- dark blood
 L.palette["3"] = "861222" -- blood
 L.palette["4"] = "b52234" -- wet highlight
+L.palette["5"] = "b8505a" -- flesh
+L.palette["6"] = "e3d6c0" -- bone
+L.palette["7"] = "d98088" -- flesh light
 
 local out = root .. "/assets/art/blood/"
 local src = root .. "/art_src/blood/"
@@ -85,6 +88,15 @@ local GRIDS = {
     "32",
     "22",
   },
+  -- Gore chunks (thrown on death, they bounce and stay).
+  chunk_meat = { ".222.", "25752", "25553", ".233." },
+  chunk_meat2 = { "22..", "2572", ".252", "..2." },
+  chunk_bone = { "6...6", "26662", "6...6" },
+  chunk_eye = { ".222.", "26662", "26k62", ".262." },
+  chunk_skin = { "2.22", "2552", ".22." },
+  chunk_rib = { ".666.", "6...6", "6.5.6" },
+  chip = { "As", "aA" },
+  footprint = { ".2.", "232", "232", ".2." },
   -- One wing (left side, tip at the left). Mirrored for the right wing.
   -- Two frames: up stroke and down stroke.
   wing_up = {

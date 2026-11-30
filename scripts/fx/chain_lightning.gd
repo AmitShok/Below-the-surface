@@ -33,7 +33,7 @@ static func strike(origin: Node2D, damage: float, hops: int, already: Dictionary
 		bolt(from, to, 0.16)
 		from = to
 		best.call(&"take_damage", damage, Vector2.ZERO, false, source)
-		Fx.spark(to, Fx.GLOW_COOL)
+		Fx.zap(to)
 	if points.size() >= 2:
 		Sound.play(&"chain", points[0])
 

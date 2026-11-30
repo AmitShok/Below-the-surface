@@ -43,4 +43,3 @@ func _physics_process(delta: float) -> void:
 			var damage := DAMAGE * float(player.call(&"stat", Stats.Stat.DAMAGE))
 			body.call(&"take_damage", damage, (body.global_position - global_position).normalized() * 40.0, false, player)
 			_cooldowns[body] = 0.3
-			Fx.spark(global_position)

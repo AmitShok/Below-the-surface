@@ -75,7 +75,7 @@ func _zap() -> void:
 			if p.distance_to(closest) <= float(enemy.call(&"hit_radius")):
 				enemy.call(&"take_damage", damage, Vector2.ZERO, false, player)
 				if randf() < 0.35:
-					Fx.spark(closest, Fx.GLOW_COOL)
+					Fx.zap(closest)
 
 
 func _draw() -> void:

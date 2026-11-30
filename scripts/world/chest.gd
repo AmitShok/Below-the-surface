@@ -91,7 +91,7 @@ func open_visual() -> void:
 	Sound.play(&"chest_open", global_position)
 	_sprite.scale = Vector2(1.3, 0.7)
 	create_tween().tween_property(_sprite, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	Fx.spark(global_position + Vector2(0, -8), Fx.GLOW_WARM)
+	Fx.puff(global_position + Vector2(0, -8), Color(0.8, 0.75, 0.7, 0.7))
 
 
 func is_opened() -> bool:

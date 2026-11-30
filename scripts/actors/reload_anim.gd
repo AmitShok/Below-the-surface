@@ -150,7 +150,7 @@ func update(p: float, delta: float) -> void:
 			_insert(p, CELL, 0.42, 0.64, Vector2(1, 12), Vector2(1, 3))
 			_at(p, 0.64, "seat", func() -> void:
 				_spin = -0.15
-				Fx.spark(holder.global_position, Fx.GLOW_COOL)
+				Fx.zap(holder.global_position)
 				Sound.play(&"shot_zap", gun.global_position, 1.6))
 		"fuel":
 			rot = 0.4 * _phase(p, 0.0, 0.15, 0.8, 1.0) + sin(p * 40.0) * 0.03
