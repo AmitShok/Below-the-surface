@@ -21,6 +21,8 @@ var _diorama: Diorama
 var _title_box := Control.new()
 var _letters: Array[Label] = []
 var _menu := VBoxContainer.new()
+var _menu_panel: NinePatchRect
+var _footer: Label
 var _heroes_screen := Control.new()
 var _heroes_row := HBoxContainer.new()
 var _heroes_header: Label
@@ -91,7 +93,13 @@ func _fit() -> void:
 	_title_box.position = Vector2(0, 22)
 	_title_box.size = Vector2(w, 40)
 	_layout_title()
-	_menu.position = Vector2((w - 104) * 0.5, 86)
+	var menu_h := _menu.get_combined_minimum_size().y
+	_menu.position = Vector2((w - 104) * 0.5, minf(78.0, h - menu_h - 22.0))
+	_menu_panel.position = _menu.position - Vector2(10, 7)
+	_menu_panel.size = Vector2(124, menu_h + 14)
+	_footer.position = Vector2(0, h - 12)
+	_footer.size = Vector2(w, 10)
+	_footer.text = _footer_text()
 	for screen in [_heroes_screen, _online_screen, _lobby_screen]:
 		screen.size = Vector2(w, h)
 		screen.position = Vector2((w - 384.0) * 0.5, (h - 216.0) * 0.5)
@@ -146,8 +154,13 @@ func _intro() -> void:
 
 
 func _build_menu() -> void:
-	_menu.add_theme_constant_override(&"separation", 3)
+	_menu_panel = Wood.panel("nine_path_bg_2")
+	_menu_panel.modulate = Color(1, 1, 1, 0.92)
+	_root.add_child(_menu_panel)
+	_menu.add_theme_constant_override(&"separation", 2)
 	_root.add_child(_menu)
+	_footer = Wood.label("", 8, Color("8e7c73"))
+	_root.add_child(_footer)
 	if Run.has_save():
 		_menu.add_child(Wood.button("CONTINUE", _continue, 104))
 		var summary := Wood.label(Run.save_summary().to_upper(), 8, Wood.MUTED)
@@ -169,6 +182,8 @@ func _build_menu() -> void:
 func _hide_all() -> void:
 	_title_box.visible = false
 	_menu.visible = false
+	_menu_panel.visible = false
+	_footer.visible = false
 	if _codex:
 		_codex.visible = false
 	for screen in [_heroes_screen, _online_screen, _lobby_screen]:
@@ -179,6 +194,9 @@ func _show_title() -> void:
 	_hide_all()
 	_title_box.visible = true
 	_menu.visible = true
+	_menu_panel.visible = true
+	_footer.visible = true
+	_footer.text = _footer_text()
 	_diorama.dim(false)
 	(_menu.get_child(0) as Control).grab_focus.call_deferred()
 
@@ -607,7 +625,7 @@ class Diorama extends Node2D:
 		_walkers.append([sprite, frames, 0, sprite.position, randf_range(10, 22), def.get("flying", false)])
 
 	func dim(on: bool) -> void:
-		_dim_target = 0.5 if on else 1.0
+		_dim_target = 0.45 if on else 0.75
 
 	func _process(delta: float) -> void:
 		_time += delta
@@ -666,3 +684,13 @@ class Diorama extends Node2D:
 			p.x += sin(_time * 0.7 + float(mote[2])) * 6.0
 			var a := 0.25 + 0.25 * sin(_time * 2.0 + float(mote[2]))
 			draw_rect(Rect2(p.round(), Vector2.ONE), Color(1.0, 0.85, 0.6, a))
+
+
+## "CODEX 12/84 FOUND  -  3/11 CHALLENGES" under the title menu.
+func _footer_text() -> String:
+	var total := ItemDB.ITEMS.size() + GunDB.GUNS.size() + TrinketDB.TRINKETS.size()
+	var challenges := 0
+	for challenge in ChallengeDB.CHALLENGES:
+		if Profile.is_done(challenge.id):
+			challenges += 1
+	return "CODEX  %d / %d FOUND     CHALLENGES  %d / %d" % [Profile.found.size(), total, challenges, ChallengeDB.CHALLENGES.size()]

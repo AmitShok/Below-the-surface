@@ -44,6 +44,26 @@ func _ready() -> void:
 		await _frames(int(args.get("wait", "40")))
 		_save()
 		return
+	if scenario == "end":
+		var heroes_end := ["ninja", "samurai", "hunter", "sorcerer"]
+		var list := []
+		for i in int(args.get("players", "2")):
+			list.append({ "character": heroes_end[i], "device": i - 1 })
+		Run.start_new(list, 7)
+		Run.floor_number = 3
+		Run.elapsed = 754.0
+		for state in Run.players:
+			for id in ["fortune_cookie", "bat_wings", "tesla_link", "tea_leaf", "holy_grail", "lucky_nut", "love_letter"]:
+				state.add_item(StringName(id))
+			state.add_gun(&"storm_coil")
+			state.set_trinket(&"lodestone")
+			state.kills = 87
+		Run.end_run("victory" if args.has("won") else "dead")
+		Profile.run_unlocks = [&"tesla_link", &"gold_tooth"]
+		get_tree().change_scene_to_file("res://scenes/end_screen.tscn")
+		await _frames(int(args.get("wait", "150")))
+		_save()
+		return
 	var count := int(args.get("players", "1"))
 	if scenario == "split":
 		count = maxi(count, 2)

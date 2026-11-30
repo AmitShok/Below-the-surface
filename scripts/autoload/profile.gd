@@ -11,6 +11,8 @@ const PATH := "user://profile.json"
 var found := {}        # String id -> true (items, guns, trinkets)
 var counters := {}     # String -> int
 var done := {}         # challenge id -> true
+## Unlocked during the current run (shown on the end screen).
+var run_unlocks: Array = []
 var _dirty := false
 var _save_left := 0.0
 ## Tests set this so they never touch the real profile.
@@ -97,6 +99,7 @@ func _check() -> void:
 			done[challenge.id] = true
 			_mark()
 			unlocked.emit(challenge)
+			run_unlocks.append_array(challenge.unlocks)
 			for id in challenge.unlocks:
 				Events.callout.emit("UNLOCKED!", Color("ffe18d"))
 				Events.toast.emit("NEW: %s" % name_of(id))

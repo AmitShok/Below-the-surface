@@ -54,6 +54,7 @@ func _process(delta: float) -> void:
 func start_new(entries: Array, seed_value := 0, locked_list = null) -> void:
 	run_seed = seed_value if seed_value != 0 else randi()
 	locked = locked_list if locked_list is Array else Profile.locked_ids()
+	Profile.run_unlocks.clear()
 	floor_number = 1
 	elapsed = 0.0
 	outcome = ""
@@ -156,7 +157,7 @@ func save_summary() -> String:
 
 func end_run(result: String) -> void:
 	outcome = result
-	if result == "win":
+	if result == "victory":
 		Profile.add("wins")
 		for state in players:
 			if is_local(state):
