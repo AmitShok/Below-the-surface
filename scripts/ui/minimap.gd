@@ -6,8 +6,8 @@ extends Control
 ## money bag, skull, star), doors drawn as links, and a blinking marker per
 ## player in their colour.
 
-const CELL := Vector2(11, 9)
-const STEP := Vector2(13, 11)
+const CELL := Vector2(15, 11)
+const STEP := Vector2(17, 13)
 const WINDOW := 5
 const ICONS := {
 	"treasure": preload("res://assets/art/icons/treasure.png"),
@@ -15,6 +15,9 @@ const ICONS := {
 	"boss": preload("res://assets/art/icons/boss.png"),
 	"secret": preload("res://assets/art/icons/secret.png"),
 }
+## Things left behind, most important first (5x5 markers).
+const LEFTOVER_ORDER := ["item", "gun", "trinket", "locked", "chest", "key", "heart", "armor", "bomb", "coin", "ammo"]
+const MINI := "res://assets/art/icons/mini_%s.png"
 
 var game: Node
 ## Resting position (set by the HUD layout).
@@ -22,6 +25,9 @@ var home := Vector2.ZERO
 var _time := 0.0
 var _big := false
 var _center := Vector2.ZERO
+var _leftovers := {}   # cell -> Array of marker names
+var _scan_left := 0.0
+var _mini := {}
 
 
 func _ready() -> void:
@@ -32,6 +38,10 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	_big = Input.is_action_pressed(&"map")
+	_scan_left -= delta
+	if _scan_left <= 0.0:
+		_scan_left = 0.3
+		_scan_leftovers()
 	var parent_size: Vector2 = (get_parent() as Control).size
 	if _big:
 		size = STEP * FloorMap.GRID + Vector2(4, 4)
@@ -90,9 +100,19 @@ func _draw() -> void:
 			fill = Color("c46a5a")
 		draw_rect(Rect2(pos, CELL), Color("141b1b"))
 		draw_rect(Rect2(pos + Vector2.ONE, CELL - Vector2(2, 2)), fill)
+		var left: Array = _leftovers.get(cell, [])
 		if ICONS.has(info.type):
 			var icon: Texture2D = ICONS[info.type]
-			draw_texture(icon, (pos + (CELL - icon.get_size()) * 0.5).round())
+			var at := (pos + (CELL - icon.get_size()) * 0.5).round()
+			if not left.is_empty():
+				at.x = pos.x + 1
+				draw_texture(_mini_icon(left[0]), pos + Vector2(CELL.x - 6, 3))
+			draw_texture(icon, at)
+		elif not left.is_empty():
+			var shown := mini(left.size(), 2)
+			var x0 := pos.x + (CELL.x - (shown * 6 - 1)) * 0.5
+			for i in shown:
+				draw_texture(_mini_icon(left[i]), Vector2(floorf(x0 + i * 6), pos.y + 3))
 	# Players.
 	for player in game.get(&"players"):
 		if not is_instance_valid(player):
@@ -114,3 +134,49 @@ func _cell_pos(cell: Vector2i, origin: Vector2i) -> Vector2:
 
 func _inside(center: Vector2, span: int) -> bool:
 	return center.x >= 0 and center.y >= 0 and center.x <= STEP.x * span + 2 and center.y <= STEP.y * span + 2
+
+
+func _mini_icon(marker: String) -> Texture2D:
+	if not _mini.has(marker):
+		_mini[marker] = load(MINI % marker)
+	return _mini[marker]
+
+
+## What is still lying around in each visited room (shop stock excluded).
+func _scan_leftovers() -> void:
+	_leftovers.clear()
+	if game == null or game.get(&"map") == null:
+		return
+	var map: FloorMap = game.get(&"map")
+	var rooms: Dictionary = game.get(&"_rooms")
+	for cell in rooms:
+		if not map.rooms.has(cell) or not map.rooms[cell].visited:
+			continue
+		var found := {}
+		for child in (rooms[cell] as Node).get_children():
+			if child is Pedestal:
+				if child.get(&"_empty") or child.price > 0:
+					continue
+				match child.content_type:
+					"item", "gun", "trinket":
+						found[child.content_type] = true
+					"pickup":
+						found[_pickup_marker(String(child.content_id))] = true
+			elif child is Pickup and child.collectable:
+				found[_pickup_marker(child.kind)] = true
+			elif child is Chest and not child.is_opened():
+				found["locked" if child.locked else "chest"] = true
+		var list := []
+		for marker in LEFTOVER_ORDER:
+			if found.has(marker):
+				list.append(marker)
+		if not list.is_empty():
+			_leftovers[cell] = list
+
+
+static func _pickup_marker(kind: String) -> String:
+	if kind.begins_with("coin"):
+		return "coin"
+	if kind.begins_with("heart"):
+		return "heart"
+	return kind if kind in ["key", "bomb", "ammo", "armor"] else "coin"

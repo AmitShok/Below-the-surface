@@ -78,6 +78,17 @@ func _ready() -> void:
 	if args.has("fire"):
 		Input.action_press(&"shoot")
 		await _frames(int(args.get("fire", "20")))
+	if args.has("litter"):
+		# Leave things behind in the start room, then look at the map.
+		var start_room: Node2D = game.get(&"_rooms")[FloorMap.START]
+		var mid: Vector2 = start_room.global_position + Geo.ROOM_SIZE * 0.5
+		for kind in ["coin", "key", "heart"]:
+			start_room.call(&"drop_pickup", kind, mid + Vector2(randf_range(-40, 40), 30))
+		start_room.call(&"spawn_chest_local", "litter_chest", true, Geo.ROOM_SIZE * 0.5 + Vector2(40, 0))
+		start_room.call(&"spawn_reward_pedestal", "item", mid + Vector2(-60, 0))
+		await _frames(40)
+		Input.action_press(&"map")
+		await _frames(10)
 	if args.has("bleed"):
 		# Hit every enemy a few times, then kill half of them.
 		var enemies := get_tree().get_nodes_in_group(&"enemies")
