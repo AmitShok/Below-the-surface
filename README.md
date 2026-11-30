@@ -107,13 +107,13 @@ Both modes follow the same rules:
 ## Project layout
 
 ```
-scripts/autoload/  Events (shake/hit-stop bus), Settings, Controls, Sound, SceneFader, Run (run state + save), Net (online co-op)
-scripts/data/      Stats, ItemDB, GunDB, SynergyDB, EnemyDB, CharacterDB, FloorThemes, RoomLayouts, PlayerState
+scripts/autoload/  Events (shake/hit-stop bus), Settings, Controls, Sound, SceneFader, Profile (codex + challenges), Run (run state + save), Net (online co-op)
+scripts/data/      Stats, ItemDB, GunDB, TrinketDB, ChallengeDB, SynergyDB, EnemyDB, CharacterDB, FloorThemes, RoomLayouts, PlayerState
 scripts/world/     Game (floor controller + net handlers), Horror (dread director), Juice, FloorMap (generation), Room, Door, Obstacle, Pickup, Pedestal, Chest, Trapdoor, GameCamera, PlayerView (split-screen)
 scripts/actors/    Player, PlayerInput, Gun, Projectile, TeslaLinks, EnemyBullet, Enemy, Boss, Bomb, Explosion, Hazard, Orbital, Familiar, ActiveItems
-scripts/fx/        Fx spawners, DamageNumber, ChainLightning, SpriteSheetUtil
-scripts/ui/        HUD, Minimap, BuildPanel, MainMenu (title, hero select, couch + online lobbies), HeroCard, Wood (UI kit), PauseMenu, EndScreen, OptionsMenu, Reticle, CRT
-art_src/           Aseprite sources + builders (build_guns.lua, build_props.lua, build_roll.lua, ninja_lib.lua, build_font.gd)
+scripts/fx/        Fx spawners, Blood (gore), DamageNumber, ChainLightning, SpriteSheetUtil
+scripts/ui/        HUD, Minimap, BuildPanel, Codex, MainMenu (title, hero select, couch + online lobbies), HeroCard, Wood (UI kit), PauseMenu, EndScreen, OptionsMenu, Reticle, CRT
+art_src/           Aseprite sources + builders (build_guns.lua, build_props.lua, build_blood.lua, build_trinkets.lua, build_mini_icons.lua, build_roll.lua, ninja_lib.lua, build_font.gd)
 tests/             Headless tests, two-process online test, screenshot harness
 ```
 
@@ -151,7 +151,7 @@ Both should print `NET RESULT ...: PASS` and the same `FLOOR SIG`. The test chec
 - Host-owned pickups granted to the client.
 - The boss gate, and descending to floor 2 together.
 
-Screenshot scenarios: `menu`, `select`, `couch`, `online`, `start`, `combat`, `boss`, `shop`, `treasure`, `split` (2 couch players in different rooms), `near` (next to a special room, `kind=treasure`) and `pause`. Optional parameters are `floor=`, `hero=`, `players=`, `items=a,b`, `guns=a,b`, `wait=`, `fire=`, `build=1` (hold the build viewer) and `scare=1` (spawn eyes and a shadow figure).
+Screenshot scenarios: `menu`, `select`, `couch`, `online`, `start`, `combat`, `boss`, `shop`, `treasure`, `split` (2 couch players in different rooms), `near` (next to a special room, `kind=treasure`), `pause`, `codex` (`tab=0..3`) and `end` (`players=`, `won=1`). Optional parameters are `floor=`, `hero=`, `players=`, `items=a,b`, `guns=a,b`, `wait=`, `fire=`, `build=1` (hold the build viewer), `scare=1` (spawn eyes and a shadow figure), `bleed=` (hit and kill enemies to show gore), `litter=1` (leave loot behind and open the map), `banner=1` and `trinket=id`. Tests use a blank in-memory profile, so they never touch your real progress.
 
 ## Rebuilding art
 

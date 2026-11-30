@@ -27,6 +27,9 @@ var _boss_hp := 1.0
 var _boss_shown := 0.0
 var _banner := Label.new()
 var _banner_sub := Label.new()
+## Dark ribbon behind the item banner (quality-coloured edges).
+var _ribbon := Control.new()
+var _ribbon_color := Color.WHITE
 var _toast := Label.new()
 var _synergy := Label.new()
 var _synergy_sub := Label.new()
@@ -71,6 +74,25 @@ func _ready() -> void:
 	_boss_bar.visible = false
 	_root.add_child(_boss_bar)
 
+	_ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ribbon.modulate.a = 0.0
+	_ribbon.draw.connect(func() -> void:
+		var r := Rect2(Vector2.ZERO, _ribbon.size)
+		# Fades out towards both ends.
+		for i in 16:
+			var t := float(i) / 16.0
+			var a := 0.7 * (1.0 - t)
+			var half := r.size.x * 0.5
+			var x0 := half * t
+			var w := half / 16.0 + 1.0
+			_ribbon.draw_rect(Rect2(half - x0 - w, 0, w, r.size.y), Color(0.02, 0.02, 0.03, a))
+			_ribbon.draw_rect(Rect2(half + x0, 0, w, r.size.y), Color(0.02, 0.02, 0.03, a))
+			_ribbon.draw_rect(Rect2(half - x0 - w, 0, w, 1), Color(_ribbon_color, a))
+			_ribbon.draw_rect(Rect2(half + x0, 0, w, 1), Color(_ribbon_color, a))
+			_ribbon.draw_rect(Rect2(half - x0 - w, r.size.y - 1, w, 1), Color(_ribbon_color, a))
+			_ribbon.draw_rect(Rect2(half + x0, r.size.y - 1, w, 1), Color(_ribbon_color, a)))
+	_root.add_child(_ribbon)
+	_root.move_child(_ribbon, 0)
 	for label in [_banner, _banner_sub, _toast, _synergy, _synergy_sub, _floor_banner, _floor_sub, _boss_intro]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.add_theme_font_size_override(&"font_size", 8)
@@ -146,6 +168,8 @@ func _layout() -> void:
 	_banner.size = Vector2(w, 20)
 	_banner_sub.position = Vector2(0, 62)
 	_banner_sub.size = Vector2(w, 12)
+	_ribbon.position = Vector2(w * 0.5 - 175, 42)
+	_ribbon.size = Vector2(350, 34)
 	_synergy.position = Vector2(0, 80)
 	_synergy.size = Vector2(w, 20)
 	_synergy_sub.position = Vector2(0, 98)
@@ -205,6 +229,9 @@ func _on_item_banner(title: String, subtitle: String, quality: int) -> void:
 	_banner_sub.text = "%s  -  %s" % [subtitle, ItemDB.QUALITY_NAMES[clampi(quality, 0, 4)]]
 	for label in [_banner, _banner_sub]:
 		_fade(label, 0.15, 2.0, 0.5)
+	_ribbon_color = ItemDB.QUALITY_COLORS[clampi(quality, 0, 4)]
+	_ribbon.queue_redraw()
+	_fade(_ribbon, 0.15, 2.0, 0.5)
 	_banner.position.x = -40
 	create_tween().tween_property(_banner, "position:x", 0.0, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
