@@ -369,6 +369,7 @@ func _animate(delta: float) -> void:
 		_feet.rotation = _lean
 	_feet.scale = Vector2(1.0 + _squash.x - breathe * 0.5, 1.0 + _squash.y + breathe)
 	_shadow.scale = Vector2.ONE * (1.0 + _hop.position.y * 0.04)
+	_update_flight()
 	# Start / stop accents.
 	if _moving != _was_moving_anim:
 		_was_moving_anim = _moving
@@ -786,3 +787,58 @@ func _footprints() -> void:
 
 func is_flying() -> bool:
 	return state != null and state.stat(Stats.Stat.FLIGHT) > 0.0
+
+
+# --- Flight -----------------------------------------------------------------------------
+
+const WING_UP := preload("res://assets/art/blood/wing_up.png")
+const WING_DOWN := preload("res://assets/art/blood/wing_down.png")
+const HOVER := 7.0
+
+var _wings: Array[Sprite2D] = []
+var _flight := 0.0   # 0 grounded .. 1 fully airborne (eases in / out)
+
+
+## Flying heroes sprout wings, rise off the floor and draw above rocks,
+## pits and blocks; the shadow stays on the ground below.
+func _update_flight() -> void:
+	var want := 1.0 if is_flying() and not _dead else 0.0
+	_flight = move_toward(_flight, want, get_process_delta_time() * 2.5)
+	if _flight <= 0.0:
+		if not _wings.is_empty():
+			for wing in _wings:
+				wing.queue_free()
+			_wings.clear()
+			z_index = 0
+		return
+	if _wings.is_empty():
+		for side in [-1.0, 1.0]:
+			var wing := Sprite2D.new()
+			wing.centered = false
+			wing.flip_h = side > 0.0
+			wing.material = _sprite.material
+			_hop.add_child(wing)
+			_hop.move_child(wing, 0)
+			_wings.append(wing)
+		Fx.puff(global_position + Vector2(0, -10), Color(1, 1, 1, 0.6))
+	# Above everything that stands on the floor.
+	z_index = 6
+	var flap := sin(_time * 11.0)
+	var lift := ease(_flight, -2.0)
+	_hop.position.y = -HOVER * lift + flap * 1.2 * lift
+	_shadow.scale = Vector2.ONE * lerpf(1.0, 0.7 + flap * 0.05, lift)
+	_shadow.modulate.a = lerpf(0.6, 0.4, lift)
+	var back := _facing == 1   # facing up: wings are in front of us
+	for i in _wings.size():
+		var wing := _wings[i]
+		wing.texture = WING_UP if flap > 0.0 else WING_DOWN
+		wing.z_index = 1 if back else -1
+		wing.scale = Vector2.ONE * lift
+		var side := -1.0 if i == 0 else 1.0
+		# Side views: the far wing tucks in behind the body.
+		var spread := 1.0
+		if (_facing == 2 and side > 0.0) or (_facing == 3 and side < 0.0):
+			spread = 0.5
+		wing.scale.x = lift * spread
+		wing.position = Vector2(-16.0 * spread if side < 0.0 else 0.0, -20.0) + Vector2(side * 1.0, 0)
+		wing.modulate = Color(1, 1, 1, 0.95)
