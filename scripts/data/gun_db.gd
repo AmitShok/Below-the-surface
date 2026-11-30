@@ -18,7 +18,7 @@ const GUNS := {
 	&"six_shooter": { "name": "Six Shooter", "quality": 0, "starter": true, "desc": "Heavy rounds. Infinite ammo.",
 		"damage": 9.0, "rate": 2.6, "mag": 6, "reload": 1.2, "ammo": 0, "speed": 290.0, "spread": 2.0, "range": 250.0,
 		"bullet": "round", "sound": &"shot_revolver", "shake": 0.07, "knock": 1.5, "grip": [3, 6], "muzzle": [12, 3] },
-	&"hunter_crossbow": { "name": "Hunter's Crossbow", "quality": 0, "starter": true, "desc": "Bolts pierce. Infinite ammo.",
+	&"hunter_crossbow": { "name": "Crossbow", "quality": 0, "starter": true, "desc": "Bolts pierce. Infinite ammo.",
 		"damage": 11.0, "rate": 1.8, "mag": 5, "reload": 1.1, "ammo": 0, "speed": 320.0, "spread": 1.0, "range": 280.0, "pierce": 1,
 		"bullet": "arrow", "sound": &"shot_rifle", "shake": 0.05, "grip": [5, 6], "muzzle": [14, 4] },
 	&"spark_wand": { "name": "Spark Wand", "quality": 0, "starter": true, "desc": "Seeking sparks. Infinite ammo.",
