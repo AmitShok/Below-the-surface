@@ -11,7 +11,7 @@ var args := {}
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var scenario: String = args.get("scenario", "start")
-	if scenario in ["menu", "select", "couch", "online"]:
+	if scenario in ["menu", "select", "couch", "online", "codex"]:
 		get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 		await _frames(40)
 		var menu := get_tree().current_scene
@@ -30,6 +30,17 @@ func _ready() -> void:
 				cards[1].call(&"set_ready", true)
 			"online":
 				menu.call(&"_show_screen", menu.get(&"_online_screen"))
+			"codex":
+				# A profile part-way through: some finds, a few challenges done.
+				for id in ["fortune_cookie", "tea_leaf", "bat_wings", "tesla_link", "holy_grail", "kunai_pistol", "storm_coil", "gold_tooth", "lodestone"]:
+					Profile.discover(StringName(id))
+				for counter in [["kills", 300], ["bosses", 2], ["best_combo", 14], ["purchases", 10]]:
+					Profile.add(counter[0], counter[1])
+				var codex: Node = menu.get(&"_codex")
+				menu.call(&"_hide_all")
+				codex.call(&"open")
+				codex.call(&"_set_tab", int(args.get("tab", "0")))
+				codex.set(&"_selected", int(args.get("pick", "2")))
 		await _frames(int(args.get("wait", "40")))
 		_save()
 		return

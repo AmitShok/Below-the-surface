@@ -36,6 +36,7 @@ var _name_edit := LineEdit.new()
 var _ip_edit := LineEdit.new()
 var _online_status: Label
 var _options: OptionsMenu
+var _codex: Codex
 var _mode := Mode.SOLO
 var _time := 0.0
 var _stick_cooldown := {}
@@ -57,6 +58,9 @@ func _ready() -> void:
 	_options = OptionsMenu.new()
 	add_child(_options)
 	_options.closed.connect(_show_title)
+	_codex = Codex.new()
+	_root.add_child(_codex)
+	_codex.closed.connect(_show_title)
 	get_viewport().size_changed.connect(_fit)
 	_fit()
 	Net.lobby_changed.connect(_refresh_lobby)
@@ -91,6 +95,8 @@ func _fit() -> void:
 	for screen in [_heroes_screen, _online_screen, _lobby_screen]:
 		screen.size = Vector2(w, h)
 		screen.position = Vector2((w - 384.0) * 0.5, (h - 216.0) * 0.5)
+	if _codex:
+		_codex.position = Vector2((w - 384.0) * 0.5, (h - 216.0) * 0.5)
 
 
 # --- Title ---------------------------------------------------------------------------
@@ -150,6 +156,10 @@ func _build_menu() -> void:
 	_menu.add_child(Wood.button("SOLO RUN", func() -> void: _open_heroes(Mode.SOLO), 104))
 	_menu.add_child(Wood.button("COUCH CO-OP", func() -> void: _open_heroes(Mode.COUCH), 104))
 	_menu.add_child(Wood.button("ONLINE CO-OP", func() -> void: _show_screen(_online_screen), 104))
+	_menu.add_child(Wood.button("CODEX", func() -> void:
+		_hide_all()
+		_diorama.dim(true)
+		_codex.open(), 104))
 	_menu.add_child(Wood.button("OPTIONS", func() -> void:
 		_hide_all()
 		_options.open(), 104))
@@ -159,6 +169,8 @@ func _build_menu() -> void:
 func _hide_all() -> void:
 	_title_box.visible = false
 	_menu.visible = false
+	if _codex:
+		_codex.visible = false
 	for screen in [_heroes_screen, _online_screen, _lobby_screen]:
 		screen.visible = false
 
