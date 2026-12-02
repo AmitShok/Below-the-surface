@@ -20,6 +20,7 @@ var _tabs := TabContainer.new()
 var _refreshers: Array[Callable] = []
 var _previews: Array[ReticleView] = []
 var _preview_time := 0.0
+var _lit_label: Label
 
 
 func _ready() -> void:
@@ -37,6 +38,7 @@ func open() -> void:
 	_refresh_all()
 	_root.show()
 	Sound.play(&"ui_open")
+	_focus_first.call_deferred()
 
 
 func close() -> void:
@@ -50,17 +52,64 @@ func is_open() -> bool:
 	return _root.visible
 
 
-func _unhandled_input(event: InputEvent) -> void:
+## Gamepad: d-pad / stick moves between rows, left/right changes sliders
+## and colours, A toggles / opens, LB / RB (or Q / E) switch tabs, B or
+## Start goes back.
+func _input(event: InputEvent) -> void:
 	if not is_open():
 		return
-	if event.is_action_pressed(&"pause"):
+	# An open dropdown handles its own input (B closes just the dropdown).
+	var focus := _root.get_viewport().gui_get_focus_owner()
+	if focus is OptionButton and (focus as OptionButton).get_popup().visible:
+		return
+	var tab_step := 0
+	if event is InputEventJoypadButton and event.pressed:
+		if event.button_index == JOY_BUTTON_LEFT_SHOULDER:
+			tab_step = -1
+		elif event.button_index == JOY_BUTTON_RIGHT_SHOULDER:
+			tab_step = 1
+	elif event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode == KEY_Q:
+			tab_step = -1
+		elif event.physical_keycode == KEY_E:
+			tab_step = 1
+	if tab_step != 0:
+		_tabs.current_tab = posmod(_tabs.current_tab + tab_step, _tabs.get_tab_count())
+		Sound.play(&"ui_hover")
+		_focus_first.call_deferred()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed(&"pause") or event.is_action_pressed(&"ui_cancel"):
 		close()
-	get_viewport().set_input_as_handled()
+		get_viewport().set_input_as_handled()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if is_open():
+		get_viewport().set_input_as_handled()
+
+
+## Focus the first control on the current tab (gamepad / keyboard).
+func _focus_first() -> void:
+	var page := _tabs.get_current_tab_control()
+	if page == null:
+		return
+	var stack: Array[Node] = [page]
+	while not stack.is_empty():
+		var node: Node = stack.pop_front()
+		if node is Control and node != page and (node as Control).focus_mode == Control.FOCUS_ALL and (node as Control).is_visible_in_tree():
+			(node as Control).grab_focus()
+			return
+		# Depth-first, in reading order.
+		var children: Array[Node] = node.get_children()
+		children.append_array(stack)
+		stack = children
 
 
 func _process(delta: float) -> void:
 	if not is_open():
 		return
+	_highlight_focused_row()
 	# Preview animation: a burst of three shots, a hit marker, then rest.
 	_preview_time += delta
 	var cycle := fmod(_preview_time, 1.6)
@@ -106,12 +155,15 @@ func _build() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_constant_override(&"outline_size", 10)
 	header.add_child(title)
-	var hint := _label("[Esc] back", 14, LABEL_COLOR)
+	var hint := _label("[Esc] / B back     [Q] [E] / LB RB tabs", 14, LABEL_COLOR)
 	hint.size_flags_vertical = Control.SIZE_SHRINK_END
 	header.add_child(hint)
 
 	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_tabs.add_theme_font_size_override(&"font_size", 18)
+	# Tab switching is LB / RB; d-pad up from the first row should not land
+	# on the tab bar.
+	_tabs.get_tab_bar().focus_mode = Control.FOCUS_NONE
 	vbox.add_child(_tabs)
 	_build_audio()
 	_build_video()
@@ -137,6 +189,7 @@ func _page(tab_name: String) -> GridContainer:
 	var scroll := ScrollContainer.new()
 	scroll.name = tab_name
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
 	_tabs.add_child(scroll)
 	var margin := MarginContainer.new()
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -176,6 +229,7 @@ func _build_crosshair() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.name = "Crosshair"
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
 	_tabs.add_child(scroll)
 	var row := HBoxContainer.new()
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -297,9 +351,9 @@ func _color(grid: GridContainer, text: String, key: StringName) -> void:
 	for swatch_color in SWATCHES:
 		var swatch := Button.new()
 		swatch.custom_minimum_size = Vector2(24, 24)
-		swatch.focus_mode = Control.FOCUS_NONE
+		swatch.focus_mode = Control.FOCUS_ALL
 		swatch.tooltip_text = "#" + swatch_color.to_html(false)
-		for state in [&"normal", &"hover", &"pressed"]:
+		for state in [&"normal", &"hover", &"pressed", &"focus"]:
 			var style := StyleBoxFlat.new()
 			style.bg_color = swatch_color
 			style.set_border_width_all(2)
@@ -309,6 +363,8 @@ func _color(grid: GridContainer, text: String, key: StringName) -> void:
 		row.add_child(swatch)
 		swatches.append(swatch)
 	var picker := ColorPickerButton.new()
+	# The colour picker popup is mouse-only; pads use the swatches.
+	picker.focus_mode = Control.FOCUS_CLICK
 	picker.custom_minimum_size = Vector2(40, 24)
 	picker.edit_alpha = false
 	picker.tooltip_text = "Custom colour"
@@ -347,3 +403,28 @@ func _label(text: String, font_size: int, color: Color) -> Label:
 	label.add_theme_font_size_override(&"font_size", font_size)
 	label.add_theme_color_override(&"font_color", color)
 	return label
+
+
+## The row whose control has focus gets a gold, arrowed label (so pad
+## players always see where they are).
+func _highlight_focused_row() -> void:
+	var focus := _root.get_viewport().gui_get_focus_owner()
+	var label: Label = null
+	var node: Node = focus
+	while node and node != _root:
+		var parent := node.get_parent()
+		if parent is GridContainer:
+			var index := node.get_index()
+			if index > 0 and parent.get_child(index - 1) is Label:
+				label = parent.get_child(index - 1)
+			break
+		node = parent
+	if label == _lit_label:
+		return
+	if _lit_label and is_instance_valid(_lit_label):
+		_lit_label.text = _lit_label.text.trim_prefix("> ")
+		_lit_label.add_theme_color_override(&"font_color", Color("f4f4f4"))
+	_lit_label = label
+	if label:
+		label.text = "> " + label.text
+		label.add_theme_color_override(&"font_color", Color("ffcd75"))

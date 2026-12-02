@@ -89,7 +89,7 @@ Open the folder in the Godot Project Manager and press **Run** (F5). The main sc
   - HUD counters pop, hearts shake and ripple, and low ammo blinks.
 - **Flight.** Flying heroes grow flapping wings and hover above rocks and pits, drawn on top of them, with their shadow left on the ground.
 - **Build viewer.** Hold I (gamepad Back) or pause to see every item, gun, trinket, stat and synergy you have, as in Isaac's pause screen. Select an item to read what it does.
-- **Options** (audio, video, crosshair), plus a pause screen listing every player's stats, items and synergies.
+- **Options** (audio, video, crosshair), fully playable with a gamepad (d-pad/stick to move, left/right to change, A to toggle, LB/RB to switch tabs, B to go back), plus a pause screen listing every player's stats, items and synergies.
 
 ## Co-op (couch and online, up to 4 players)
 
@@ -182,7 +182,7 @@ Both should print `NET RESULT ...: PASS` and the same `FLOOR SIG`. The test chec
 - Host-owned pickups granted to the client.
 - The boss gate, and descending to floor 2 together.
 
-Screenshot scenarios: `menu`, `select`, `couch`, `online`, `start`, `combat`, `boss`, `shop`, `treasure`, `split` (2 couch players in different rooms), `near` (next to a special room, `kind=treasure`), `pause`, `codex` (`tab=0..3`), `padmenu` (gamepad A on the title menu) and `end` (`players=`, `won=1`). Optional parameters are `floor=`, `hero=`, `players=`, `items=a,b`, `guns=a,b`, `wait=`, `fire=`, `build=1` (hold the build viewer), `scare=1` (spawn eyes and a shadow figure), `bleed=` (hit and kill enemies to show gore), `litter=1` (leave loot behind and open the map), `banner=1` and `trinket=id`. Tests use a blank in-memory profile, so they never touch your real progress.
+Screenshot scenarios: `menu`, `select`, `couch`, `online`, `start`, `combat`, `boss`, `shop`, `treasure`, `split` (2 couch players in different rooms), `near` (next to a special room, `kind=treasure`), `pause`, `codex` (`tab=0..3`), `padmenu` (gamepad A on the title menu), `padoptions` (drive the options screen with a pad) and `end` (`players=`, `won=1`). Optional parameters are `floor=`, `hero=`, `players=`, `items=a,b`, `guns=a,b`, `wait=`, `fire=`, `build=1` (hold the build viewer), `scare=1` (spawn eyes and a shadow figure), `bleed=` (hit and kill enemies to show gore), `litter=1` (leave loot behind and open the map), `banner=1` and `trinket=id`. Tests use a blank in-memory profile, so they never touch your real progress.
 
 ## Rebuilding art
 

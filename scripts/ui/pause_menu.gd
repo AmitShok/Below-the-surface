@@ -48,7 +48,8 @@ func _ready() -> void:
 	add_child(_options)
 	_options.closed.connect(func() -> void:
 		_root.show()
-		_dim.show())
+		_dim.show()
+		(_buttons.get_child(0) as Control).grab_focus())
 	get_viewport().size_changed.connect(_fit)
 	_fit()
 
@@ -61,7 +62,7 @@ func _fit() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"pause"):
+	if event.is_action_pressed(&"pause") or (_root.visible and event.is_action_pressed(&"ui_cancel")):
 		get_viewport().set_input_as_handled()
 		if _root.visible:
 			_resume()
