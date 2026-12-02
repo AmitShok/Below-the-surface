@@ -93,6 +93,7 @@ func _fit() -> void:
 	_title_box.position = Vector2(0, 22)
 	_title_box.size = Vector2(w, 40)
 	_layout_title()
+	_menu.size = Vector2(104, 0)
 	var menu_h := _menu.get_combined_minimum_size().y
 	_menu.position = Vector2((w - 104) * 0.5, minf(78.0, h - menu_h - 22.0))
 	_menu_panel.position = _menu.position - Vector2(10, 7)
@@ -163,7 +164,8 @@ func _build_menu() -> void:
 	_root.add_child(_footer)
 	if Run.has_save():
 		_menu.add_child(Wood.button("CONTINUE", _continue, 104))
-		var summary := Wood.label(Run.save_summary().to_upper(), 8, Wood.MUTED)
+		var summary := Wood.label(Run.save_short(), 8, Wood.MUTED)
+		summary.clip_text = true
 		summary.custom_minimum_size = Vector2(104, 9)
 		_menu.add_child(summary)
 	_menu.add_child(Wood.button("SOLO RUN", func() -> void: _open_heroes(Mode.SOLO), 104))

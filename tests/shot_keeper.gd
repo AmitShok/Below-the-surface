@@ -12,6 +12,11 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var scenario: String = args.get("scenario", "start")
 	if scenario in ["menu", "select", "couch", "online", "codex"]:
+		if args.has("save"):
+			# A mid-run save so the menu shows CONTINUE (removed again below).
+			Run.start_new([&"hunter"], 5)
+			Run.floor_number = 2
+			Run.save_floor_start()
 		get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 		await _frames(40)
 		var menu := get_tree().current_scene
@@ -163,6 +168,8 @@ func _frames(count: int) -> void:
 
 
 func _save() -> void:
+	if args.has("save"):
+		Run.delete_save()
 	var image := get_viewport().get_texture().get_image()
 	image.convert(Image.FORMAT_RGBA8)
 	image.linear_to_srgb()

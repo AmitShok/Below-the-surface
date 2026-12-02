@@ -178,3 +178,14 @@ func _read() -> Dictionary:
 ## This floor's curse / blessing id ("" = none).
 func omen() -> String:
 	return FloorThemes.omen_for(run_seed, floor_number)
+
+
+## Short line under CONTINUE: "RIN - FLOOR 2" / "3 PLAYERS - FLOOR 2".
+func save_short() -> String:
+	var data := _read()
+	if data.is_empty():
+		return ""
+	var who := "%d PLAYERS" % data.players.size()
+	if data.players.size() == 1:
+		who = String(CharacterDB.get_character(StringName(data.players[0].get("character", "ninja"))).name).to_upper()
+	return "%s - FLOOR %d" % [who, int(data.floor)]
