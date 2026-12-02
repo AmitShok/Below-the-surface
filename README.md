@@ -106,6 +106,7 @@ Both modes follow the same rules:
 - P1 plays on keyboard and mouse. Anyone pressing **A** or **Start** on a gamepad joins as the next player.
 - Browse heroes with left/right and ready up with A or Enter. When everyone is ready, the run starts.
 - While everyone is in the same room the screen frames that room. When players split up, the screen splits: side by side for 2 players, quadrants for 3–4, each pane following its player at zoom 2.
+- Walk into the door of a room where a fight is going on to join it mid-fight. From the inside the door stays shut until the room is cleared.
 - Gamepad players get an aim arrow. Gamepad 0 stops driving P1 once it belongs to P2.
 
 **Online co-op** (main menu, then ONLINE CO-OP):
@@ -181,7 +182,7 @@ Both should print `NET RESULT ...: PASS` and the same `FLOOR SIG`. The test chec
 - Host-owned pickups granted to the client.
 - The boss gate, and descending to floor 2 together.
 
-Screenshot scenarios: `menu`, `select`, `couch`, `online`, `start`, `combat`, `boss`, `shop`, `treasure`, `split` (2 couch players in different rooms), `near` (next to a special room, `kind=treasure`), `pause`, `codex` (`tab=0..3`) and `end` (`players=`, `won=1`). Optional parameters are `floor=`, `hero=`, `players=`, `items=a,b`, `guns=a,b`, `wait=`, `fire=`, `build=1` (hold the build viewer), `scare=1` (spawn eyes and a shadow figure), `bleed=` (hit and kill enemies to show gore), `litter=1` (leave loot behind and open the map), `banner=1` and `trinket=id`. Tests use a blank in-memory profile, so they never touch your real progress.
+Screenshot scenarios: `menu`, `select`, `couch`, `online`, `start`, `combat`, `boss`, `shop`, `treasure`, `split` (2 couch players in different rooms), `near` (next to a special room, `kind=treasure`), `pause`, `codex` (`tab=0..3`), `padmenu` (gamepad A on the title menu) and `end` (`players=`, `won=1`). Optional parameters are `floor=`, `hero=`, `players=`, `items=a,b`, `guns=a,b`, `wait=`, `fire=`, `build=1` (hold the build viewer), `scare=1` (spawn eyes and a shadow figure), `bleed=` (hit and kill enemies to show gore), `litter=1` (leave loot behind and open the map), `banner=1` and `trinket=id`. Tests use a blank in-memory profile, so they never touch your real progress.
 
 ## Rebuilding art
 

@@ -11,7 +11,7 @@ var args := {}
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var scenario: String = args.get("scenario", "start")
-	if scenario in ["menu", "select", "couch", "online", "codex"]:
+	if scenario in ["menu", "select", "couch", "online", "codex", "padmenu"]:
 		if args.has("save"):
 			# A mid-run save so the menu shows CONTINUE (removed again below).
 			Run.start_new([&"hunter"], 5)
@@ -35,6 +35,17 @@ func _ready() -> void:
 				cards[1].call(&"set_ready", true)
 			"online":
 				menu.call(&"_show_screen", menu.get(&"_online_screen"))
+			"padmenu":
+				# Gamepad A on the focused title button (SOLO RUN) opens hero select.
+				await _frames(10)
+				for pressed in [true, false]:
+					var pad := InputEventJoypadButton.new()
+					pad.device = 0
+					pad.button_index = JOY_BUTTON_A
+					pad.pressed = pressed
+					Input.parse_input_event(pad)
+					await _frames(3)
+				print("PADMENU heroes visible: ", (menu.get(&"_heroes_screen") as Control).visible)
 			"codex":
 				# A profile part-way through: some finds, a few challenges done.
 				for id in ItemDB.ITEMS.keys() + GunDB.GUNS.keys() + TrinketDB.TRINKETS.keys():

@@ -26,9 +26,12 @@ const MOUSE := {
 	&"gun_next": [MOUSE_BUTTON_WHEEL_DOWN],
 	&"gun_prev": [MOUSE_BUTTON_WHEEL_UP],
 }
-## Menu navigation from any gamepad.
+## Menu navigation from any gamepad (Godot's default ui_accept / ui_cancel
+## have no gamepad buttons, so A confirms and B goes back here).
 const PAD_BUTTONS := {
 	&"pause": [JOY_BUTTON_START],
+	&"ui_accept": [JOY_BUTTON_A],
+	&"ui_cancel": [JOY_BUTTON_B],
 }
 
 
