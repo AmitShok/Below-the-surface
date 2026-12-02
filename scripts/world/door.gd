@@ -55,6 +55,14 @@ func _physics_process(delta: float) -> void:
 		for body in _knock.get_overlapping_bodies():
 			if body.is_in_group(&"players"):
 				_try_unlock(body)
+	elif _joinable():
+		# A fight is on next door: walking into the door joins it.
+		var step := Vector2(Geo.OFFSETS[dir])
+		for body in _knock.get_overlapping_bodies():
+			if body is Player and body.is_local and body.is_alive() and body.velocity.dot(step) > 5.0:
+				var game := get_tree().get_first_node_in_group(&"game")
+				if game:
+					game.call(&"join_fight", body, _other_cell(), Geo.opposite(dir))
 
 
 func _try_unlock(player: Node2D) -> void:
@@ -97,7 +105,12 @@ func _refresh() -> void:
 	else:
 		state = _art_kind() + "_closed"
 	var open := info.is_open()
-	_blocker_shape.set_deferred(&"disabled", open)
+	var joinable := _joinable()
+	_blocker_shape.set_deferred(&"disabled", open or joinable)
+	# Outside a fight the door looks open: you can walk in and join it.
+	if not open and joinable:
+		state = _art_kind() + "_open"
+		open = true
 	if state == _shown:
 		return
 	var was_open := _shown.ends_with("_open")
@@ -143,3 +156,22 @@ func _update_icon(delta: float) -> void:
 	# Boss icons pulse an ominous red.
 	if kind == "boss":
 		_icon.modulate = Color(1.0, 1.0, 1.0).lerp(Color(2.0, 0.6, 0.6), 0.5 + 0.5 * sin(_icon_time * 4.0))
+
+
+func _other_cell() -> Vector2i:
+	var mine: Vector2i = room.get(&"cell") if room else info.a
+	return info.b if info.a == mine else info.a
+
+
+## Shut only because the room on the other side is fighting, and our side
+## is calm: players out here may still walk in and join (co-op).
+func _joinable() -> bool:
+	if info.combat <= 0 or info.key_locked or info.hidden or info.gate_closed or room == null:
+		return false
+	if room.get(&"combat"):
+		return false
+	var game := get_tree().get_first_node_in_group(&"game") if is_inside_tree() else null
+	if game == null:
+		return false
+	var other: Node = game.call(&"room_node", _other_cell())
+	return other != null and other.get(&"combat")

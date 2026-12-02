@@ -769,3 +769,12 @@ func rq_descend(_peer: int) -> void:
 		return
 	Net.broadcast(&"net_descend", [])
 	_descend()
+
+
+## Co-op: a player walks into the door of a room that is mid-fight and
+## joins it (the doors stay shut from the inside until it's cleared).
+func join_fight(player: Player, cell: Vector2i, side: int) -> void:
+	if _transitioning.has(player) or player.cell == cell or not _rooms.has(cell):
+		return
+	_enter_room(player, cell, side)
+	Events.toast.emit("JOINING THE FIGHT!")

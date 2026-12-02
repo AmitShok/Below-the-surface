@@ -41,8 +41,27 @@ func _ready() -> void:
 	game.call(&"_enter_room", players[0], fight, Geo.Dir.DOWN)
 	await _frames(40)
 	_check(game.get(&"_split_active"), "split-screen when players are in different rooms")
-	# P1 clears the room; it's cleared for both.
 	var room: Node2D = game.call(&"room_node", fight)
+	# Mid-fight: P2 walks into the shut door from outside and joins in.
+	var join_dir := Geo.OFFSETS.find(fight - FloorMap.START)
+	if join_dir >= 0 and room.get(&"combat"):
+		var start_room: Node2D = game.call(&"room_node", FloorMap.START)
+		var door: Door = start_room.call(&"get_door", join_dir)
+		var step := Vector2(Geo.OFFSETS[join_dir])
+		_check(door.info.combat > 0 and not door.info.is_open(), "the fight shuts the doorway")
+		players[1].call(&"place_at", door.global_position - step * 22.0)
+		for i in 40:
+			if players[1].cell == fight:
+				break
+			players[1].velocity = step * 80.0
+			players[1].global_position += step * 1.5
+			await _frames(1)
+		await _frames(30)
+		_check(players[1].cell == fight, "P2 joins the fight through the shut door")
+		_check(room.get(&"combat"), "the fight goes on with both inside")
+		var inside: Door = room.call(&"get_door", Geo.opposite(join_dir))
+		_check(inside != null and not inside.info.is_open(), "the door stays shut from the inside")
+	# P1 clears the room; it's cleared for both.
 	for attempt in 40:
 		for node in get_tree().get_nodes_in_group(&"enemies"):
 			if node.get(&"room") == room and node.call(&"can_be_hit"):
