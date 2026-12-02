@@ -30,7 +30,6 @@ const SQUASH_STIFFNESS := 420.0
 const SQUASH_DAMPING := 18.0
 const HIT_FLASH := preload("res://shaders/hit_flash.gdshader")
 const SHADOW := preload("res://assets/ninja/characters/shadow.png")
-const AIM_ARROW := preload("res://assets/ninja/ui/arrow.png")
 
 ## Sheet rows (Ninja Adventure 64x112 character sheets).
 const ROW_JUMP := 5
@@ -51,7 +50,7 @@ var _hop := Node2D.new()       # vertical offset (roll arc, step bob)
 var _sprite := Sprite2D.new()
 var _shadow := Sprite2D.new()
 var _light := PointLight2D.new()
-var _aim_arrow := Sprite2D.new()
+var _aim_arrow := AimArrow.new()
 var _tag := Polygon2D.new()
 var _reload_bar := Node2D.new()
 var _muzzle_light := PointLight2D.new()
@@ -154,11 +153,8 @@ func _ready() -> void:
 	add_child(_muzzle_light)
 
 	# Gamepad players get an aim arrow (there's no mouse crosshair for them).
-	_aim_arrow.texture = AIM_ARROW
-	_aim_arrow.material = Fx.unshaded()
-	_aim_arrow.modulate = Color(CharacterDB.get_character(state.character).color, 0.85)
+	_aim_arrow.hero_color = CharacterDB.get_character(state.character).color
 	_aim_arrow.visible = false
-	_aim_arrow.z_index = 12
 	add_child(_aim_arrow)
 	# Co-op: a small coloured marker above each hero.
 	_tag.polygon = PackedVector2Array([Vector2(-3, 0), Vector2(3, 0), Vector2(0, 3)])
@@ -289,8 +285,8 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_stride += (global_position - before).length()
 	velocity = own
-	_update_aim_arrow(aim)
 	_animate(delta)
+	_update_aim_arrow(aim)
 
 
 func _handle_gun_cycle() -> void:
@@ -309,10 +305,15 @@ func _handle_gun_cycle() -> void:
 
 func _update_aim_arrow(aim: Vector2) -> void:
 	var pad := not input.is_keyboard() or PlayerInput._pad0() and Input.get_joy_axis(0, JOY_AXIS_RIGHT_X) ** 2 + Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y) ** 2 > 0.1
-	_aim_arrow.visible = pad and not _dead and _roll_left <= 0.0
+	_aim_arrow.visible = (pad or bool(Settings.value(&"aim_mouse"))) and not _dead and _roll_left <= 0.0
 	if _aim_arrow.visible:
-		_aim_arrow.position = Vector2(0, -6) + aim * 26.0
-		_aim_arrow.rotation = aim.angle() - PI * 0.5
+		var anchor := gun.center_position()
+		match String(Settings.value(&"aim_anchor")):
+			"muzzle":
+				anchor = gun.muzzle_position()
+			"player":
+				anchor = _sprite.global_position + Vector2(0, -8)
+		_aim_arrow.update_aim(anchor, aim, controllable and input.shooting(), get_physics_process_delta_time())
 
 
 ## Hysteresis: only turn when the aim is clearly in another quadrant.

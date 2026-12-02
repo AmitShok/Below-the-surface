@@ -11,7 +11,7 @@ var args := {}
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var scenario: String = args.get("scenario", "start")
-	if scenario in ["menu", "select", "couch", "online", "codex", "padmenu", "padoptions"]:
+	if scenario in ["menu", "select", "couch", "online", "codex", "padmenu", "padoptions", "options"]:
 		if args.has("save"):
 			# A mid-run save so the menu shows CONTINUE (removed again below).
 			Run.start_new([&"hunter"], 5)
@@ -35,6 +35,11 @@ func _ready() -> void:
 				cards[1].call(&"set_ready", true)
 			"online":
 				menu.call(&"_show_screen", menu.get(&"_online_screen"))
+			"options":
+				var opts: Node = menu.get(&"_options")
+				menu.call(&"_hide_all")
+				opts.call(&"open")
+				opts.get(&"_tabs").current_tab = int(args.get("tab", "0"))
 			"padoptions":
 				# Drive the options screen with gamepad buttons only.
 				var options: Node = menu.get(&"_options")

@@ -42,6 +42,20 @@ const DEFAULTS := {
 		"crosshair_recoil": true,
 		"crosshair_hit_marker": true,
 	},
+	"aim": {
+		"aim_style": "arrow",
+		"aim_anchor": "gun",
+		"aim_distance": 16.0,
+		"aim_size": 1,
+		"aim_thickness": 1,
+		"aim_color_mode": "hero",
+		"aim_color": Color("f4f4f4"),
+		"aim_opacity": 0.9,
+		"aim_outline": true,
+		"aim_trail": false,
+		"aim_pulse": true,
+		"aim_mouse": false,
+	},
 }
 
 ## Bus name per volume key.
@@ -84,7 +98,7 @@ func set_value(key: StringName, new_value: Variant) -> void:
 	changed.emit(key)
 
 
-## Restores one section ("audio", "video", "crosshair") to defaults.
+## Restores one section ("audio", "video", "crosshair", "aim") to defaults.
 func reset_section(section: String) -> void:
 	for key in DEFAULTS[section]:
 		_values[StringName(key)] = DEFAULTS[section][key]

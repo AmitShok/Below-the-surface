@@ -107,7 +107,7 @@ Both modes follow the same rules:
 - Browse heroes with left/right and ready up with A or Enter. When everyone is ready, the run starts.
 - While everyone is in the same room the screen frames that room. When players split up, the screen splits: side by side for 2 players, quadrants for 3–4, each pane following its player at zoom 2.
 - Walk into the door of a room where a fight is going on to join it mid-fight. From the inside the door stays shut until the room is cleared.
-- Gamepad players get an aim arrow. Gamepad 0 stops driving P1 once it belongs to P2.
+- Gamepad players get a thin aim arrow that circles their gun (correct for every gun, since it uses each gun sprite's centre). The Aim arrow options tab customises it: style (arrow, chevron, triangle, dot, dotted line, laser), what it centres on (gun, barrel tip or player), distance, size, thickness, hero or custom colour, opacity, outline, a dotted guide line, a kick when firing, and showing it for mouse players too. Gamepad 0 stops driving P1 once it belongs to P2.
 
 **Online co-op** (main menu, then ONLINE CO-OP):
 

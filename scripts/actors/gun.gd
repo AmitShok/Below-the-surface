@@ -368,3 +368,11 @@ func _lightning_target(origin: Vector2, reach: float, skip: Dictionary) -> Node2
 			best_score = score
 			best = enemy
 	return best
+
+
+## World position of the middle of the gun sprite (whatever its size and
+## grip), so the aim arrow can circle the gun itself.
+func center_position() -> Vector2:
+	if _sprite.texture == null:
+		return _holder.global_position
+	return _holder.global_transform * (_sprite.texture.get_size() * 0.5 + _sprite.offset)

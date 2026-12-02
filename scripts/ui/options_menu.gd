@@ -21,6 +21,10 @@ var _refreshers: Array[Callable] = []
 var _previews: Array[ReticleView] = []
 var _preview_time := 0.0
 var _lit_label: Label
+var _aim_preview: Node2D
+var _aim_preview_arrow: AimArrow
+var _aim_preview_gun: Sprite2D
+var _aim_preview_hero: Sprite2D
 
 
 func _ready() -> void:
@@ -110,6 +114,7 @@ func _process(delta: float) -> void:
 	if not is_open():
 		return
 	_highlight_focused_row()
+	_animate_aim_preview(delta)
 	# Preview animation: a burst of three shots, a hit marker, then rest.
 	_preview_time += delta
 	var cycle := fmod(_preview_time, 1.6)
@@ -168,6 +173,7 @@ func _build() -> void:
 	_build_audio()
 	_build_video()
 	_build_crosshair()
+	_build_aim()
 
 	var footer := HBoxContainer.new()
 	footer.alignment = BoxContainer.ALIGNMENT_END
@@ -176,7 +182,7 @@ func _build() -> void:
 	var reset := Button.new()
 	reset.text = "Reset tab"
 	reset.pressed.connect(func() -> void:
-		Settings.reset_section(["audio", "video", "crosshair"][_tabs.current_tab])
+		Settings.reset_section(["audio", "video", "crosshair", "aim"][_tabs.current_tab])
 		_refresh_all())
 	footer.add_child(reset)
 	var back := Button.new()
@@ -428,3 +434,102 @@ func _highlight_focused_row() -> void:
 	if label:
 		label.text = "> " + label.text
 		label.add_theme_color_override(&"font_color", Color("ffcd75"))
+
+
+# --- Aim arrow tab ---------------------------------------------------------------
+
+func _build_aim() -> void:
+	var scroll := ScrollContainer.new()
+	scroll.name = "Aim arrow"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	_tabs.add_child(scroll)
+	var row := HBoxContainer.new()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override(&"separation", 24)
+	scroll.add_child(row)
+	var margin := MarginContainer.new()
+	for side in [&"margin_left", &"margin_top", &"margin_bottom"]:
+		margin.add_theme_constant_override(side, 14)
+	row.add_child(margin)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override(&"h_separation", 24)
+	grid.add_theme_constant_override(&"v_separation", 10)
+	margin.add_child(grid)
+	_choice(grid, "Style", &"aim_style", AimArrow.STYLE_LABELS)
+	_choice(grid, "Centre on", &"aim_anchor", AimArrow.ANCHOR_LABELS)
+	_slider(grid, "Distance", &"aim_distance", 6.0, 40.0, 1.0, func(v: float) -> String: return "%d px" % roundi(v))
+	_slider(grid, "Size", &"aim_size", 1.0, 3.0, 1.0, func(v: float) -> String: return "x%d" % roundi(v))
+	_slider(grid, "Thickness", &"aim_thickness", 1.0, 3.0, 1.0, func(v: float) -> String: return "%d px" % roundi(v))
+	_choice(grid, "Colour from", &"aim_color_mode", AimArrow.COLOR_MODE_LABELS)
+	_color(grid, "Custom colour", &"aim_color")
+	_slider(grid, "Opacity", &"aim_opacity", 0.2, 1.0, 0.05, _percent)
+	_toggle(grid, "Dark outline", &"aim_outline")
+	_toggle(grid, "Dotted guide line", &"aim_trail")
+	_toggle(grid, "Kick when firing", &"aim_pulse")
+	_toggle(grid, "Show for mouse players too", &"aim_mouse")
+
+	var previews := VBoxContainer.new()
+	previews.add_theme_constant_override(&"separation", 12)
+	previews.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(previews)
+	previews.add_child(_label("PREVIEW", 15, Color("ffcd75")))
+	var box := PanelContainer.new()
+	box.custom_minimum_size = Vector2(230, 230)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("3b3643")
+	style.border_color = Color("1a1c2c")
+	style.set_border_width_all(3)
+	box.add_theme_stylebox_override(&"panel", style)
+	previews.add_child(box)
+	var holder := Control.new()
+	holder.clip_contents = true
+	box.add_child(holder)
+	# A hero with a gun, aiming around in a slow circle (4x scale).
+	_aim_preview = Node2D.new()
+	_aim_preview.scale = Vector2(4, 4)
+	holder.add_child(_aim_preview)
+	holder.resized.connect(func() -> void: _aim_preview.position = (holder.size * 0.5 + Vector2(0, 24)).round())
+	_aim_preview_hero = Sprite2D.new()
+	var atlas := AtlasTexture.new()
+	atlas.atlas = load(CharacterDB.get_character(&"ninja").sheet)
+	atlas.region = Rect2(0, 0, 16, 16)
+	_aim_preview_hero.texture = atlas
+	_aim_preview_hero.offset = Vector2(0, -8)
+	_aim_preview.add_child(_aim_preview_hero)
+	_aim_preview_gun = Sprite2D.new()
+	_aim_preview_gun.texture = GunDB.icon(&"kunai_pistol")
+	_aim_preview_gun.centered = false
+	var grip: Array = GunDB.get_gun(&"kunai_pistol").grip
+	_aim_preview_gun.offset = -Vector2(grip[0], grip[1])
+	_aim_preview.add_child(_aim_preview_gun)
+	_aim_preview_arrow = AimArrow.new()
+	_aim_preview_arrow.standalone = false
+	_aim_preview_arrow.hero_color = CharacterDB.get_character(&"ninja").color
+	_aim_preview.add_child(_aim_preview_arrow)
+	previews.add_child(_label("Shown for gamepad players", 13, LABEL_COLOR))
+
+
+func _animate_aim_preview(delta: float) -> void:
+	if _aim_preview == null or not _aim_preview.is_visible_in_tree():
+		return
+	var angle := fmod(_preview_time * 0.9, TAU)
+	var aim := Vector2.from_angle(angle)
+	var shoulder := Vector2(0, -6)
+	# Same maths as Gun: held HOLD_DISTANCE out along the aim, flipped left.
+	_aim_preview_gun.position = shoulder + aim * Gun.HOLD_DISTANCE
+	_aim_preview_gun.rotation = angle
+	_aim_preview_gun.scale.y = -1.0 if aim.x < 0.0 else 1.0
+	_aim_preview_gun.z_index = -1 if aim.y < -0.5 else 1
+	var frame: int = [0, 3, 1, 2][posmod(roundi(angle / (PI * 0.5)), 4)]
+	(_aim_preview_hero.texture as AtlasTexture).region = Rect2(frame * 16, 0, 16, 16)
+	var anchor: Vector2 = _aim_preview_gun.transform * (_aim_preview_gun.texture.get_size() * 0.5 + _aim_preview_gun.offset)
+	match String(Settings.value(&"aim_anchor")):
+		"muzzle":
+			var data := GunDB.get_gun(&"kunai_pistol")
+			anchor = _aim_preview_gun.transform * (Vector2(data.muzzle[0], data.muzzle[1]) + _aim_preview_gun.offset)
+		"player":
+			anchor = Vector2(0, -8)
+	var firing := fmod(_preview_time, 1.6) < 0.4 and fmod(_preview_time, 0.2) < delta * 1.5
+	_aim_preview_arrow.update_aim(anchor, aim, firing, delta)
