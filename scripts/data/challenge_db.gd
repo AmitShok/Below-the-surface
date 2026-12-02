@@ -17,7 +17,7 @@ const CHALLENGES := [
 	{ "id": "untouchable", "name": "Untouchable", "desc": "Clear 10 fights without a scratch", "counter": "flawless", "goal": 10, "unlocks": [&"bat_wings"] },
 	{ "id": "butcher", "name": "Butcher", "desc": "Kill 1000 monsters", "counter": "kills", "goal": 1000, "unlocks": [&"bone_charm"] },
 	{ "id": "survivor", "name": "Survivor", "desc": "Win a run", "counter": "wins", "goal": 1, "unlocks": [&"holy_grail"] },
-	{ "id": "together", "name": "Better Together", "desc": "Beat a boss in co-op", "counter": "coop_bosses", "goal": 1, "unlocks": [&"blood_pact"] },
+	{ "id": "together", "name": "Better Together", "desc": "Beat a boss with a friend (co-op)", "counter": "coop_bosses", "goal": 1, "unlocks": [&"blood_pact"] },
 ]
 
 

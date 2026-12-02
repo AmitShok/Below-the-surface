@@ -24,7 +24,6 @@ var _time := 0.0
 var _move_cooldown := 0.0
 var _tab_buttons: Array[Button] = []
 
-
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	size = Vector2(384, 216)
@@ -52,13 +51,11 @@ func _ready() -> void:
 	add_child(back)
 	visible = false
 
-
 func open() -> void:
 	visible = true
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.2)
 	_set_tab(_tab)
-
 
 func close() -> void:
 	if not visible:
@@ -66,7 +63,6 @@ func close() -> void:
 	visible = false
 	Sound.play(&"ui_back")
 	closed.emit()
-
 
 func _set_tab(index: int) -> void:
 	_tab = posmod(index, TABS.size())
@@ -92,7 +88,6 @@ func _set_tab(index: int) -> void:
 	Sound.play(&"ui_hover")
 	queue_redraw()
 
-
 func _quality(entry: Array) -> int:
 	match entry[0]:
 		"item":
@@ -102,7 +97,6 @@ func _quality(entry: Array) -> int:
 		"trinket":
 			return int(TrinketDB.TRINKETS[entry[1]].quality) + 1
 	return 0
-
 
 func _process(delta: float) -> void:
 	if not visible:
@@ -119,7 +113,6 @@ func _process(delta: float) -> void:
 		_move(move)
 	queue_redraw()
 
-
 func _move(step: Vector2i) -> void:
 	if _entries.is_empty():
 		return
@@ -130,7 +123,6 @@ func _move(step: Vector2i) -> void:
 	if next != _selected:
 		_selected = next
 		Sound.play(&"ui_hover")
-
 
 func _input(event: InputEvent) -> void:
 	if not visible:
@@ -158,7 +150,6 @@ func _input(event: InputEvent) -> void:
 		elif event.button_index == JOY_BUTTON_RIGHT_SHOULDER:
 			_set_tab(_tab + 1)
 
-
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion or (event is InputEventMouseButton and event.pressed):
 		for i in _entries.size():
@@ -168,12 +159,10 @@ func _gui_input(event: InputEvent) -> void:
 					Sound.play(&"ui_hover")
 				return
 
-
 func _rect(i: int) -> Rect2:
 	if _tab == 3:
 		return Rect2(Vector2(18, 44 + i * 11), Vector2(232, 10))
 	return Rect2(GRID + Vector2((i % PER_ROW) * (SLOT + GAP), (i / PER_ROW) * (SLOT + GAP)), Vector2(SLOT, SLOT))
-
 
 # --- Drawing -----------------------------------------------------------------------------
 
@@ -201,7 +190,6 @@ func _draw() -> void:
 		_draw_grid()
 	_draw_detail(font)
 
-
 func _draw_grid() -> void:
 	for i in _entries.size():
 		var entry: Array = _entries[i]
@@ -227,7 +215,6 @@ func _draw_grid() -> void:
 			var pulse := 0.6 + 0.4 * sin(_time * 8.0)
 			draw_rect(rect.grow(2), Color(1, 1, 1, pulse), false)
 
-
 func _draw_challenges(font: Font) -> void:
 	for i in _entries.size():
 		var challenge: Dictionary = _entries[i][1]
@@ -250,7 +237,6 @@ func _draw_challenges(font: Font) -> void:
 				draw_texture_rect(tex, Rect2(Vector2(x, rect.position.y - 0.5), tex.get_size() * scale), false, Color.WHITE if complete else Color(0.15, 0.13, 0.15))
 				x += 14.0
 
-
 func _draw_detail(font: Font) -> void:
 	draw_rect(DETAIL, Color(0.04, 0.05, 0.05, 0.6))
 	draw_rect(DETAIL, Color("3b3643"), false)
@@ -264,21 +250,18 @@ func _draw_detail(font: Font) -> void:
 	if entry[0] == "challenge":
 		var challenge: Dictionary = entry[1]
 		var complete := Profile.is_done(challenge.id)
-		Hud.outlined(self, font, Vector2(x, y), String(challenge.name).to_upper(), 8, Wood.GOLD)
-		y += 12
-		draw_string(font, Vector2(x, y), challenge.desc, HORIZONTAL_ALIGNMENT_LEFT, width, 8, Wood.TEXT)
-		y += 12
+		y += _wrap(font, String(challenge.name).to_upper(), x, y, width, Wood.GOLD, true) + 2
+		y += _wrap(font, challenge.desc, x, y, width, Wood.TEXT) + 2
 		var value := mini(Profile.count(challenge.counter), int(challenge.goal))
-		draw_string(font, Vector2(x, y), "%d / %d" % [value, int(challenge.goal)], HORIZONTAL_ALIGNMENT_LEFT, width, 8, Color("a8e070") if complete else Wood.MUTED)
-		y += 16
+		y += _wrap(font, "%d / %d" % [value, int(challenge.goal)], x, y, width, Color("a8e070") if complete else Wood.MUTED) + 6
 		Hud.outlined(self, font, Vector2(x, y), "UNLOCKS" if not complete else "UNLOCKED", 8, Wood.MUTED)
 		y += 6
 		for id in challenge.unlocks:
 			var tex := _icon([_type_of(id), id])
 			if tex:
 				draw_texture(tex, Vector2(x, y), Color.WHITE if complete else Color(0.2, 0.18, 0.2))
-			draw_string(font, Vector2(x + 20, y + 11), Profile.name_of(id) if complete else "???", HORIZONTAL_ALIGNMENT_LEFT, width - 20, 8, Wood.TEXT)
-			y += 18
+			_wrap(font, Profile.name_of(id) if complete else "???", x + 20, y + 11, width - 20, Wood.TEXT)
+			y += 20
 		return
 	var id: StringName = entry[1]
 	var known := Profile.is_found(id)
@@ -295,31 +278,52 @@ func _draw_detail(font: Font) -> void:
 		var challenge := ChallengeDB.for_id(id)
 		Hud.outlined(self, font, Vector2(x, y), "LOCKED", 8, Color("e0394c"))
 		y += 11
-		draw_string(font, Vector2(x, y), "Challenge: " + String(challenge.get("name", "?")), HORIZONTAL_ALIGNMENT_LEFT, width, 8, Wood.GOLD)
-		y += 10
-		draw_multiline_string(font, Vector2(x, y), String(challenge.get("desc", "")), HORIZONTAL_ALIGNMENT_LEFT, width, 8, -1, Wood.TEXT)
+		y += _wrap(font, "Challenge:", x, y, width, Wood.MUTED)
+		y += _wrap(font, String(challenge.get("name", "?")), x, y, width, Wood.GOLD) + 2
+		_wrap(font, String(challenge.get("desc", "")), x, y, width, Wood.TEXT)
 		return
 	if not known:
 		Hud.outlined(self, font, Vector2(x, y), "???", 8, Wood.MUTED)
 		y += 11
-		draw_multiline_string(font, Vector2(x, y), "Not found yet. Pick it up in a run to learn what it does.", HORIZONTAL_ALIGNMENT_LEFT, width, 8, -1, Color("8e7c73"))
+		_wrap(font, "Not found yet. Pick it up in a run to learn what it does.", x, y, width, Color("8e7c73"))
 		return
 	var def := _def(entry)
-	Hud.outlined(self, font, Vector2(x, y), String(def.name).to_upper(), 8, ItemDB.QUALITY_COLORS[quality])
-	y += 10
-	var kind := "TRINKET" if entry[0] == "trinket" else ("GUN" if entry[0] == "gun" else ("ACTIVE ITEM" if def.has("active") else "ITEM"))
-	draw_string(font, Vector2(x, y), "%s  %s" % [ItemDB.QUALITY_NAMES[quality].to_upper(), kind], HORIZONTAL_ALIGNMENT_LEFT, width, 8, Wood.MUTED)
-	y += 12
-	draw_multiline_string(font, Vector2(x, y), String(def.desc), HORIZONTAL_ALIGNMENT_LEFT, width, 8, -1, Wood.TEXT)
-	y += 22
+	y += _wrap(font, String(def.name).to_upper(), x, y, width, ItemDB.QUALITY_COLORS[quality], true)
+	var kind := "TRINKET" if entry[0] == "trinket" else ("GUN" if entry[0] == "gun" else ("ACTIVE" if def.has("active") else "ITEM"))
+	y += _wrap(font, "%s %s" % [ItemDB.QUALITY_NAMES[quality].to_upper(), kind], x, y, width, Wood.MUTED) + 3
+	y += _wrap(font, String(def.desc), x, y, width, Wood.TEXT) + 4
+	var lines := []
 	for mod in def.get("mods", []):
-		if y > DETAIL.end.y - 4:
-			break
-		draw_string(font, Vector2(x, y), Stats.describe(mod), HORIZONTAL_ALIGNMENT_LEFT, width, 8, Color("a8e070") if mod[2] >= 0.0 else Color("ef9597"))
-		y += 9
+		lines.append([Stats.describe(mod), Color("a8e070") if mod[2] >= 0.0 else Color("ef9597")])
 	if entry[0] == "gun":
-		draw_string(font, Vector2(x, y), "DMG %d   RATE %.1f   MAG %d" % [int(def.damage), float(def.rate), int(def.mag)], HORIZONTAL_ALIGNMENT_LEFT, width, 8, Color("79b8ce"))
+		lines.append(["Damage %d" % int(def.damage), Color("79b8ce")])
+		lines.append(["Fire rate %.1f/s" % float(def.rate), Color("79b8ce")])
+		lines.append(["Magazine %d" % int(def.mag), Color("79b8ce")])
+	for line in lines:
+		if y > DETAIL.end.y - 3:
+			break
+		y += _wrap(font, line[0], x, y, width, line[1])
 
+## Draws `text` wrapped to `width` (first baseline at y); returns its height.
+func _wrap(font: Font, text: String, x: float, y: float, width: float, color: Color, outlined := false) -> float:
+	var lines := font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, width, 8)
+	if outlined:
+		# Hud.outlined is single-line: split by width ourselves.
+		var words := text.split(" ")
+		var line := ""
+		var row := 0
+		for word in words:
+			var test := word if line == "" else line + " " + word
+			if font.get_string_size(test, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x > width and line != "":
+				Hud.outlined(self, font, Vector2(x, y + row * 10), line, 8, color)
+				row += 1
+				line = word
+			else:
+				line = test
+		Hud.outlined(self, font, Vector2(x, y + row * 10), line, 8, color)
+		return (row + 1) * 10.0
+	draw_multiline_string(font, Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, width, 8, -1, color)
+	return maxf(10.0, lines.y + 1.0)
 
 func _draw_padlock(at: Vector2) -> void:
 	draw_rect(Rect2(at + Vector2(1, 0), Vector2(4, 3)), Hud.INK)
@@ -331,7 +335,6 @@ func _draw_padlock(at: Vector2) -> void:
 	draw_rect(Rect2(at + Vector2(1, 4), Vector2(4, 3)), Color("f1c471"))
 	draw_rect(Rect2(at + Vector2(2, 5), Vector2(2, 1)), Hud.INK)
 
-
 func _icon(entry: Array) -> Texture2D:
 	match entry[0]:
 		"item":
@@ -342,7 +345,6 @@ func _icon(entry: Array) -> Texture2D:
 			return TrinketDB.icon(entry[1])
 	return null
 
-
 func _def(entry: Array) -> Dictionary:
 	match entry[0]:
 		"item":
@@ -350,7 +352,6 @@ func _def(entry: Array) -> Dictionary:
 		"gun":
 			return GunDB.get_gun(entry[1])
 	return TrinketDB.get_trinket(entry[1])
-
 
 static func _type_of(id: StringName) -> String:
 	if ItemDB.ITEMS.has(id):

@@ -32,8 +32,9 @@ func _ready() -> void:
 				menu.call(&"_show_screen", menu.get(&"_online_screen"))
 			"codex":
 				# A profile part-way through: some finds, a few challenges done.
-				for id in ["fortune_cookie", "tea_leaf", "bat_wings", "tesla_link", "holy_grail", "kunai_pistol", "storm_coil", "gold_tooth", "lodestone"]:
-					Profile.discover(StringName(id))
+				for id in ItemDB.ITEMS.keys() + GunDB.GUNS.keys() + TrinketDB.TRINKETS.keys():
+					if args.has("all") or String(id) in ["fortune_cookie", "tea_leaf", "bat_wings", "tesla_link", "holy_grail", "kunai_pistol", "storm_coil", "gold_tooth", "lodestone"]:
+						Profile.discover(StringName(id))
 				for counter in [["kills", 300], ["bosses", 2], ["best_combo", 14], ["purchases", 10]]:
 					Profile.add(counter[0], counter[1])
 				var codex: Node = menu.get(&"_codex")

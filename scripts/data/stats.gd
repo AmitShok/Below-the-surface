@@ -161,6 +161,9 @@ static func describe(mod: Array) -> String:
 	var label: String = LABELS.get(mod[0], "?")
 	var value: float = mod[2]
 	var sign := "+" if value >= 0.0 else "-"
+	# Chances and fractions read better as percentages.
+	if mod[1] == Mode.FLAT and mod[0] in [Stat.CRIT_CHANCE, Stat.FREEZE, Stat.KEY_SAVER, Stat.HEART_DROP, Stat.SHOP_DISCOUNT, Stat.COIN_LUCK, Stat.BURN]:
+		return "%s%d%% %s" % [sign, roundi(absf(value) * 100.0), label]
 	if mod[1] == Mode.PCT:
 		return "%s%d%% %s" % [sign, roundi(absf(value) * 100.0), label]
 	if absf(value - roundf(value)) < 0.01:
