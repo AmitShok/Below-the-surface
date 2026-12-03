@@ -16,6 +16,9 @@ const CENTER_LABELS := { "none": "None", "dot": "Dot", "plus": "Plus", "ring": "
 
 var _was_paused := false
 var _root := Control.new()
+## Everything is laid out in world pixels (like every other menu) and scaled
+## up by an integer, with the wood theme.
+var _pix := Control.new()
 var _tabs := TabContainer.new()
 var _refreshers: Array[Callable] = []
 var _previews: Array[ReticleView] = []
@@ -144,28 +147,29 @@ func _build() -> void:
 	dim.color = Color(0.051, 0.055, 0.086, 0.9)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(dim)
+	_pix.theme = Wood.theme()
+	_root.add_child(_pix)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_root.add_child(center)
+	_pix.add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(900, 560)
+	panel.custom_minimum_size = Vector2(316, 194)
 	center.add_child(panel)
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override(&"separation", 10)
+	vbox.add_theme_constant_override(&"separation", 3)
 	panel.add_child(vbox)
 
 	var header := HBoxContainer.new()
 	vbox.add_child(header)
 	var title := _label("OPTIONS", 34, Color("ffcd75"))
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_constant_override(&"outline_size", 10)
 	header.add_child(title)
 	var hint := _label("[Esc] / B back     [Q] [E] / LB RB tabs", 14, LABEL_COLOR)
 	hint.size_flags_vertical = Control.SIZE_SHRINK_END
 	header.add_child(hint)
 
 	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_tabs.add_theme_font_size_override(&"font_size", 18)
+	_tabs.add_theme_font_size_override(&"font_size", 8)
 	# Tab switching is LB / RB; d-pad up from the first row should not land
 	# on the tab bar.
 	_tabs.get_tab_bar().focus_mode = Control.FOCUS_NONE
@@ -177,18 +181,16 @@ func _build() -> void:
 
 	var footer := HBoxContainer.new()
 	footer.alignment = BoxContainer.ALIGNMENT_END
-	footer.add_theme_constant_override(&"separation", 14)
+	footer.add_theme_constant_override(&"separation", 4)
 	vbox.add_child(footer)
-	var reset := Button.new()
-	reset.text = "Reset tab"
-	reset.pressed.connect(func() -> void:
+	var reset := Wood.button("RESET TAB", func() -> void:
 		Settings.reset_section(["audio", "video", "crosshair", "aim"][_tabs.current_tab])
-		_refresh_all())
+		_refresh_all(), 60)
 	footer.add_child(reset)
-	var back := Button.new()
-	back.text = "Back"
-	back.pressed.connect(close)
+	var back := Wood.button("BACK", close, 44)
 	footer.add_child(back)
+	get_viewport().size_changed.connect(_fit)
+	_fit()
 
 
 func _page(tab_name: String) -> GridContainer:
@@ -200,12 +202,12 @@ func _page(tab_name: String) -> GridContainer:
 	var margin := MarginContainer.new()
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for side in [&"margin_left", &"margin_right", &"margin_top", &"margin_bottom"]:
-		margin.add_theme_constant_override(side, 14)
+		margin.add_theme_constant_override(side, 4)
 	scroll.add_child(margin)
 	var grid := GridContainer.new()
 	grid.columns = 2
-	grid.add_theme_constant_override(&"h_separation", 28)
-	grid.add_theme_constant_override(&"v_separation", 12)
+	grid.add_theme_constant_override(&"h_separation", 8)
+	grid.add_theme_constant_override(&"v_separation", 3)
 	margin.add_child(grid)
 	return grid
 
@@ -239,17 +241,17 @@ func _build_crosshair() -> void:
 	_tabs.add_child(scroll)
 	var row := HBoxContainer.new()
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_theme_constant_override(&"separation", 24)
+	row.add_theme_constant_override(&"separation", 8)
 	scroll.add_child(row)
 
 	var margin := MarginContainer.new()
 	for side in [&"margin_left", &"margin_top", &"margin_bottom"]:
-		margin.add_theme_constant_override(side, 14)
+		margin.add_theme_constant_override(side, 4)
 	row.add_child(margin)
 	var grid := GridContainer.new()
 	grid.columns = 2
-	grid.add_theme_constant_override(&"h_separation", 24)
-	grid.add_theme_constant_override(&"v_separation", 10)
+	grid.add_theme_constant_override(&"h_separation", 8)
+	grid.add_theme_constant_override(&"v_separation", 3)
 	margin.add_child(grid)
 	_choice(grid, "Style", &"crosshair_style", STYLE_LABELS)
 	_slider(grid, "Size", &"crosshair_size", 1.0, 6.0, 1.0, func(v: float) -> String: return "x%d" % roundi(v))
@@ -265,7 +267,7 @@ func _build_crosshair() -> void:
 	_toggle(grid, "Hit marker", &"crosshair_hit_marker")
 
 	var previews := VBoxContainer.new()
-	previews.add_theme_constant_override(&"separation", 12)
+	previews.add_theme_constant_override(&"separation", 4)
 	previews.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(previews)
 	previews.add_child(_label("PREVIEW", 15, Color("ffcd75")))
@@ -275,21 +277,23 @@ func _build_crosshair() -> void:
 
 func _preview_box(caption: String) -> Control:
 	var box := PanelContainer.new()
-	box.custom_minimum_size = Vector2(230, 150)
+	box.custom_minimum_size = Vector2(78, 50)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("38734f")  # arena grass, so colours read in context
 	style.border_color = Color("1a1c2c")
-	style.set_border_width_all(3)
+	style.set_border_width_all(1)
 	box.add_theme_stylebox_override(&"panel", style)
 	var holder := Control.new()
 	holder.clip_contents = true
 	box.add_child(holder)
 	var view := ReticleView.new()
+	# The crosshair is drawn in screen pixels: undo the menu's pixel scale.
+	view.scale = Vector2.ONE / maxf(1.0, _pixel_scale())
 	holder.add_child(view)
 	holder.resized.connect(func() -> void: view.position = (holder.size * 0.5).round())
 	_previews.append(view)
 	var label := _label(caption, 13, Color("f4f4f4"))
-	label.position = Vector2(8, 4)
+	label.position = Vector2(3, 1)
 	holder.add_child(label)
 	return box
 
@@ -298,22 +302,22 @@ func _preview_box(caption: String) -> Control:
 
 func _row_label(grid: GridContainer, text: String) -> void:
 	var label := _label(text, 17, Color("f4f4f4"))
-	label.custom_minimum_size.x = 210
+	label.custom_minimum_size.x = 84
 	grid.add_child(label)
 
 
 func _slider(grid: GridContainer, text: String, key: StringName, low: float, high: float, step: float, format: Callable) -> void:
 	_row_label(grid, text)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override(&"separation", 12)
+	row.add_theme_constant_override(&"separation", 4)
 	var slider := HSlider.new()
 	slider.min_value = low
 	slider.max_value = high
 	slider.step = step
-	slider.custom_minimum_size = Vector2(220, 26)
+	slider.custom_minimum_size = Vector2(74, 11)
 	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var readout := _label("", 16, LABEL_COLOR)
-	readout.custom_minimum_size.x = 84
+	readout.custom_minimum_size.x = 30
 	slider.value_changed.connect(func(v: float) -> void:
 		readout.text = format.call(v)
 		var stored = Settings.value(key)
@@ -338,9 +342,10 @@ func _toggle(grid: GridContainer, text: String, key: StringName) -> void:
 func _choice(grid: GridContainer, text: String, key: StringName, labels: Dictionary) -> void:
 	_row_label(grid, text)
 	var option := OptionButton.new()
-	option.custom_minimum_size.x = 180
+	option.custom_minimum_size.x = 66
 	option.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	option.add_theme_font_size_override(&"font_size", 17)
+	option.add_theme_font_size_override(&"font_size", 8)
+	option.get_popup().add_theme_font_size_override(&"font_size", 8)
 	var ids: Array = labels.keys()
 	for id in ids:
 		option.add_item(labels[id])
@@ -352,17 +357,17 @@ func _choice(grid: GridContainer, text: String, key: StringName, labels: Diction
 func _color(grid: GridContainer, text: String, key: StringName) -> void:
 	_row_label(grid, text)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override(&"separation", 6)
+	row.add_theme_constant_override(&"separation", 2)
 	var swatches: Array[Button] = []
 	for swatch_color in SWATCHES:
 		var swatch := Button.new()
-		swatch.custom_minimum_size = Vector2(24, 24)
+		swatch.custom_minimum_size = Vector2(8, 8)
 		swatch.focus_mode = Control.FOCUS_ALL
 		swatch.tooltip_text = "#" + swatch_color.to_html(false)
 		for state in [&"normal", &"hover", &"pressed", &"focus"]:
 			var style := StyleBoxFlat.new()
 			style.bg_color = swatch_color
-			style.set_border_width_all(2)
+			style.set_border_width_all(1)
 			style.border_color = Color("1a1c2c") if state == &"normal" else Color("f4f4f4")
 			swatch.add_theme_stylebox_override(state, style)
 		swatch.pressed.connect(func() -> void: Settings.set_value(key, swatch_color))
@@ -371,15 +376,15 @@ func _color(grid: GridContainer, text: String, key: StringName) -> void:
 	var picker := ColorPickerButton.new()
 	# The colour picker popup is mouse-only; pads use the swatches.
 	picker.focus_mode = Control.FOCUS_CLICK
-	picker.custom_minimum_size = Vector2(40, 24)
+	picker.custom_minimum_size = Vector2(14, 8)
 	picker.edit_alpha = false
 	picker.tooltip_text = "Custom colour"
 	for state in [&"normal", &"hover", &"pressed", &"focus"]:
 		var frame := StyleBoxFlat.new()
 		frame.draw_center = false
-		frame.set_border_width_all(2)
+		frame.set_border_width_all(1)
 		frame.border_color = Color("f4f4f4") if state == &"hover" else Color("566c86")
-		frame.set_content_margin_all(3)
+		frame.set_content_margin_all(1)
 		picker.add_theme_stylebox_override(state, frame)
 	picker.color_changed.connect(func(c: Color) -> void: Settings.set_value(key, c))
 	row.add_child(picker)
@@ -404,11 +409,8 @@ func _percent(v: float) -> String:
 
 
 func _label(text: String, font_size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override(&"font_size", font_size)
-	label.add_theme_color_override(&"font_color", color)
-	return label
+	# Pixel font: titles 16, everything else 8 (old sizes map onto these).
+	return Wood.label(text, 16 if font_size >= 30 else 8, color, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 ## The row whose control has focus gets a gold, arrowed label (so pad
@@ -446,16 +448,16 @@ func _build_aim() -> void:
 	_tabs.add_child(scroll)
 	var row := HBoxContainer.new()
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_theme_constant_override(&"separation", 24)
+	row.add_theme_constant_override(&"separation", 8)
 	scroll.add_child(row)
 	var margin := MarginContainer.new()
 	for side in [&"margin_left", &"margin_top", &"margin_bottom"]:
-		margin.add_theme_constant_override(side, 14)
+		margin.add_theme_constant_override(side, 4)
 	row.add_child(margin)
 	var grid := GridContainer.new()
 	grid.columns = 2
-	grid.add_theme_constant_override(&"h_separation", 24)
-	grid.add_theme_constant_override(&"v_separation", 10)
+	grid.add_theme_constant_override(&"h_separation", 8)
+	grid.add_theme_constant_override(&"v_separation", 3)
 	margin.add_child(grid)
 	_choice(grid, "Style", &"aim_style", AimArrow.STYLE_LABELS)
 	_choice(grid, "Centre on", &"aim_anchor", AimArrow.ANCHOR_LABELS)
@@ -471,16 +473,16 @@ func _build_aim() -> void:
 	_toggle(grid, "Show for mouse players too", &"aim_mouse")
 
 	var previews := VBoxContainer.new()
-	previews.add_theme_constant_override(&"separation", 12)
+	previews.add_theme_constant_override(&"separation", 4)
 	previews.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(previews)
 	previews.add_child(_label("PREVIEW", 15, Color("ffcd75")))
 	var box := PanelContainer.new()
-	box.custom_minimum_size = Vector2(230, 230)
+	box.custom_minimum_size = Vector2(78, 78)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("3b3643")
 	style.border_color = Color("1a1c2c")
-	style.set_border_width_all(3)
+	style.set_border_width_all(1)
 	box.add_theme_stylebox_override(&"panel", style)
 	previews.add_child(box)
 	var holder := Control.new()
@@ -488,9 +490,9 @@ func _build_aim() -> void:
 	box.add_child(holder)
 	# A hero with a gun, aiming around in a slow circle (4x scale).
 	_aim_preview = Node2D.new()
-	_aim_preview.scale = Vector2(4, 4)
+	_aim_preview.scale = Vector2(4, 4) / 3.0
 	holder.add_child(_aim_preview)
-	holder.resized.connect(func() -> void: _aim_preview.position = (holder.size * 0.5 + Vector2(0, 24)).round())
+	holder.resized.connect(func() -> void: _aim_preview.position = (holder.size * 0.5 + Vector2(0, 8)).round())
 	_aim_preview_hero = Sprite2D.new()
 	var atlas := AtlasTexture.new()
 	atlas.atlas = load(CharacterDB.get_character(&"ninja").sheet)
@@ -533,3 +535,20 @@ func _animate_aim_preview(delta: float) -> void:
 			anchor = Vector2(0, -8)
 	var firing := fmod(_preview_time, 1.6) < 0.4 and fmod(_preview_time, 0.2) < delta * 1.5
 	_aim_preview_arrow.update_aim(anchor, aim, firing, delta)
+
+
+## Integer pixel scale that fits the 384x216 layout in the window.
+func _pixel_scale() -> float:
+	var size := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1152, 648)
+	return maxf(1.0, floorf(minf(size.x / 384.0, size.y / 216.0)))
+
+
+func _fit() -> void:
+	var s := _pixel_scale()
+	_pix.scale = Vector2.ONE * s
+	_pix.size = get_viewport().get_visible_rect().size / s
+	for child in _pix.get_children():
+		if child is Control:
+			(child as Control).size = _pix.size
+	for view in _previews:
+		view.scale = Vector2.ONE / s

@@ -104,3 +104,56 @@ class WoodButton extends Button:
 		_time += delta
 		if _arrow.visible:
 			_arrow.position = Vector2(-17 + sin(_time * 8.0) * 1.5, (size.y - 16) * 0.5)
+
+
+static var _theme: Theme
+
+
+## A Theme built from the wood kit (buttons, toggles, sliders, tabs,
+## dropdowns, panels, focus frame) for controls laid out in world pixels.
+static func theme() -> Theme:
+	if _theme:
+		return _theme
+	var t := Theme.new()
+	t.default_font_size = 8
+	for kind in [&"Button", &"OptionButton"]:
+		t.set_stylebox(&"normal", kind, _style("button_normal"))
+		t.set_stylebox(&"hover", kind, _style("button_hover"))
+		t.set_stylebox(&"pressed", kind, _style("button_pressed"))
+		t.set_stylebox(&"focus", kind, _style("button_hover"))
+		t.set_stylebox(&"disabled", kind, _style("button_disabled"))
+		t.set_color(&"font_color", kind, Color("3b2a22"))
+		for key in [&"font_hover_color", &"font_focus_color", &"font_pressed_color"]:
+			t.set_color(key, kind, INK)
+	var empty := StyleBoxEmpty.new()
+	for key in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled"]:
+		t.set_stylebox(key, &"CheckButton", empty)
+	t.set_stylebox(&"focus", &"CheckButton", _style("nine_path_focus", 3))
+	t.set_icon(&"checked", &"CheckButton", texture("button_checked"))
+	t.set_icon(&"unchecked", &"CheckButton", texture("button_unchecked"))
+	t.set_icon(&"checked_disabled", &"CheckButton", texture("button_checked_disabled"))
+	t.set_icon(&"unchecked_disabled", &"CheckButton", texture("button_unchecked_disabled"))
+	var track := _style("nine_path_panel_interior", 4)
+	track.content_margin_top = 2
+	track.content_margin_bottom = 2
+	t.set_stylebox(&"slider", &"HSlider", track)
+	t.set_stylebox(&"grabber_area", &"HSlider", _style("slider_progress", 4))
+	t.set_stylebox(&"grabber_area_highlight", &"HSlider", _style("slider_progress_hover", 4))
+	t.set_stylebox(&"focus", &"HSlider", _style("nine_path_focus", 3))
+	t.set_icon(&"grabber", &"HSlider", texture("h_slidder_grabber"))
+	t.set_icon(&"grabber_highlight", &"HSlider", texture("h_slidder_grabber_hover"))
+	t.set_icon(&"grabber_disabled", &"HSlider", texture("h_slidder_grabber_disabled"))
+	t.set_stylebox(&"panel", &"PanelContainer", _style("nine_path_bg_2", 5))
+	t.set_stylebox(&"panel", &"PopupMenu", _style("nine_path_bg_2", 5))
+	t.set_stylebox(&"panel", &"TabContainer", _style("nine_path_panel", 5))
+	t.set_stylebox(&"tab_selected", &"TabContainer", _style("tab_selected", 4))
+	t.set_stylebox(&"tab_unselected", &"TabContainer", _style("tab_unselected", 4))
+	t.set_stylebox(&"tab_hovered", &"TabContainer", _style("tab_hover", 4))
+	t.set_stylebox(&"tab_disabled", &"TabContainer", _style("tab_disabled", 4))
+	t.set_color(&"font_selected_color", &"TabContainer", INK)
+	t.set_color(&"font_unselected_color", &"TabContainer", Color("3b2a22"))
+	t.set_color(&"font_hovered_color", &"TabContainer", INK)
+	t.set_color(&"font_color", &"PopupMenu", TEXT)
+	t.set_color(&"font_hover_color", &"PopupMenu", GOLD)
+	_theme = t
+	return t
