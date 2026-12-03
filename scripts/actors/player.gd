@@ -274,6 +274,8 @@ func _physics_process(delta: float) -> void:
 				_place_bomb()
 			if input.active_pressed():
 				_use_active()
+			if input.ping_pressed() and Run.players.size() > 1:
+				_ping(aim)
 		else:
 			gun.tick(delta, false, false)
 
@@ -844,3 +846,55 @@ func _update_flight() -> void:
 		wing.scale.x = lift * spread
 		wing.position = Vector2(-16.0 * spread if side < 0.0 else 0.0, -20.0) + Vector2(side * 1.0, 0)
 		wing.modulate = Color(1, 1, 1, 0.95)
+
+
+# --- Pings (co-op) ------------------------------------------------------------------
+
+var _ping_cooldown := 0
+
+
+## Marks the spot you aim at (the mouse, or a little way along a pad's aim)
+## and says what's there, for everyone.
+func _ping(aim: Vector2, at_override := Vector2.INF) -> void:
+	var now := Time.get_ticks_msec()
+	if now < _ping_cooldown:
+		return
+	_ping_cooldown = now + 400
+	var at := get_global_mouse_position() if input.is_keyboard() and not PlayerInput._pad0() else gun.global_position + aim.normalized() * 70.0
+	if at_override != Vector2.INF:
+		at = at_override
+	var origin := Geo.room_origin(cell)
+	at = at.clamp(origin + Vector2(Geo.WALL, Geo.WALL), origin + Geo.ROOM_SIZE - Vector2(Geo.WALL, Geo.WALL))
+	var word := _ping_word(at)
+	var color: Color = CharacterDB.get_character(state.character).color
+	Ping.spawn(at, color, word)
+	Net.world_event("ping", { "pos": at, "player": state.index, "word": word })
+
+
+## What's near the pinged spot, in a word or two.
+func _ping_word(at: Vector2) -> String:
+	var best := "HERE"
+	var best_d := 22.0
+	for node in get_tree().get_nodes_in_group(&"enemies"):
+		var d := (node as Node2D).global_position.distance_to(at)
+		if d < best_d:
+			best_d = d
+			best = "LOOK OUT"
+	for node in get_tree().get_nodes_in_group(&"pedestals"):
+		var pedestal := node as Pedestal
+		var d := pedestal.global_position.distance_to(at)
+		if d < best_d and not pedestal.content_id.is_empty():
+			best_d = d
+			best = Profile.name_of(pedestal.content_id).to_upper() if pedestal.content_type != "pickup" else String(pedestal.content_id).to_upper()
+	for node in get_tree().get_nodes_in_group(&"pickups"):
+		var d := (node as Node2D).global_position.distance_to(at)
+		if d < best_d:
+			best_d = d
+			best = String(node.get(&"kind")).replace("_half", "").replace("coin5", "coins").to_upper()
+	var room_node_here: Node = room_node()
+	if room_node_here:
+		for child in room_node_here.get_children():
+			if child is Chest and not (child as Chest).is_opened() and (child as Node2D).global_position.distance_to(at) < best_d:
+				best_d = (child as Node2D).global_position.distance_to(at)
+				best = "GOLD CHEST" if (child as Chest).locked else "CHEST"
+	return best

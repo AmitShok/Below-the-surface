@@ -18,6 +18,7 @@ const KEYS := {
 	&"swap_gun": [KEY_TAB],
 	&"map": [KEY_M],
 	&"build": [KEY_I],
+	&"ping": [KEY_G],
 	&"pause": [KEY_ESCAPE, KEY_P],
 }
 const MOUSE := {
@@ -25,6 +26,7 @@ const MOUSE := {
 	&"roll": [MOUSE_BUTTON_RIGHT],
 	&"gun_next": [MOUSE_BUTTON_WHEEL_DOWN],
 	&"gun_prev": [MOUSE_BUTTON_WHEEL_UP],
+	&"ping": [MOUSE_BUTTON_MIDDLE],
 }
 ## Menu navigation from any gamepad (Godot's default ui_accept / ui_cancel
 ## have no gamepad buttons, so A confirms and B goes back here).

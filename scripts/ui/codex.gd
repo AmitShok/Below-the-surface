@@ -307,7 +307,7 @@ func _draw_detail(font: Font) -> void:
 		return
 	var def := _def(entry)
 	y += _wrap(font, String(def.name).to_upper(), x, y, width, ItemDB.QUALITY_COLORS[quality], true)
-	var kind := "TRINKET" if entry[0] == "trinket" else ("GUN" if entry[0] == "gun" else ("ACTIVE" if def.has("active") else "ITEM"))
+	var kind := "TRINKET" if entry[0] == "trinket" else ("GUN" if entry[0] == "gun" else ("ACTIVE" if def.has("active") else ("CO-OP ITEM" if def.get("coop", false) else "ITEM")))
 	y += _wrap(font, "%s %s" % [ItemDB.QUALITY_NAMES[quality].to_upper(), kind], x, y, width, Wood.MUTED) + 3
 	y += _wrap(font, String(def.desc), x, y, width, Wood.TEXT) + 4
 	var lines := []

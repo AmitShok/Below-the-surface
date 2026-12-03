@@ -130,6 +130,13 @@ const ITEMS := {
 		"desc": "Reroll every item you carry", "mods": [], "active": { "effect": "bone_die", "charge": 6 } },
 	&"blood_rite": { "name": "Blood Rite", "quality": 3, "pools": ["secret", "boss"], "icon": I + "Scroll/ScrollEmpty.png",
 		"desc": "Bleed half a heart to hurt every monster here", "mods": [], "active": { "effect": "blood_rite", "charge": 2 } },
+	# --- Co-op only (never rolled in a solo run) ---------------------------------
+	&"letter_from_home": { "name": "Letter From Home", "quality": 2, "coop": true, "pools": ["treasure", "shop", "boss"], "icon": I + "Other/Letter2.png",
+		"desc": "Someone is waiting for you. Revive partners faster", "mods": [[S.DAMAGE, P, 0.15], [S.MOVE_SPEED, P, 0.1], [S.REVIVE_SPEED, P, 0.5]] },
+	&"blood_oath": { "name": "Blood Oath", "quality": 3, "coop": true, "pools": ["treasure", "boss", "secret"], "icon": I + "Other/Stamp.png",
+		"desc": "Sworn together. Revived partners get an extra heart", "mods": [[S.DAMAGE, P, 0.2], [S.FIRE_RATE, P, 0.1], [S.REVIVE_HP, F, 2.0]] },
+	&"shared_meal": { "name": "Shared Meal", "quality": 1, "coop": true, "pools": ["treasure", "shop"], "icon": I + "Food/Sushi2.png",
+		"desc": "Health up, revive partners faster", "mods": [[S.REVIVE_SPEED, P, 0.3]], "pick": { "hearts": 1, "heal": 99 } },
 	# --- Quality 4 ------------------------------------------------------------
 	&"holy_grail": { "name": "Holy Grail", "quality": 4, "pools": ["boss", "secret"], "icon": I + "Treasure/GoldCup.png",
 		"desc": "Flight, everything up", "mods": [[S.FLIGHT, F, 1.0], [S.DAMAGE, P, 0.2], [S.FIRE_RATE, P, 0.15], [S.MOVE_SPEED, P, 0.1]], "pick": { "hearts": 1, "heal": 99 } },
@@ -194,7 +201,7 @@ static func roll(rng: RandomNumberGenerator, pool: String, floor_number: int, lu
 		var choices: Array[StringName] = []
 		for id in ITEMS:
 			var item: Dictionary = ITEMS[id]
-			if item.quality == q and pool in item.pools and not exclude.has(id):
+			if item.quality == q and pool in item.pools and not exclude.has(id) and not (item.get("coop", false) and Run.players.size() < 2):
 				choices.append(id)
 		if not choices.is_empty():
 			choices.sort()

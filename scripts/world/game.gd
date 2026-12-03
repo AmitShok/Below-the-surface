@@ -541,6 +541,10 @@ func net_world_event(kind: String, data: Dictionary) -> void:
 	match kind:
 		"bomb":
 			Bomb.place(data.pos, _player(int(data.player)))
+		"ping":
+			var who := _player(int(data.player))
+			if who:
+				Ping.spawn(data.pos, CharacterDB.get_character(who.state.character).color, String(data.word))
 		"revive":
 			var downed := _player(int(data.player))
 			if downed and downed.is_local:

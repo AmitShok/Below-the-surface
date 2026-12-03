@@ -130,3 +130,10 @@ func _pad_just(pad: int, key: StringName, down: bool) -> bool:
 	var was: bool = _pad_prev.get(id, false)
 	_pad_prev[id] = down
 	return down and not was
+
+
+## Ping: G or middle mouse; on a pad, d-pad up or a right-stick click.
+func ping_pressed() -> bool:
+	if is_keyboard():
+		return Input.is_action_just_pressed(&"ping") or _pad0() and _pad_just(0, &"ping", Input.is_joy_button_pressed(0, JOY_BUTTON_DPAD_UP) or Input.is_joy_button_pressed(0, JOY_BUTTON_RIGHT_STICK))
+	return _pad_just(device, &"ping", Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_UP) or Input.is_joy_button_pressed(device, JOY_BUTTON_RIGHT_STICK))

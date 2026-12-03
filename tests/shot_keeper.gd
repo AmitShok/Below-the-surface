@@ -244,6 +244,13 @@ func _ready() -> void:
 			if i % 2 == 0 and is_instance_valid(enemies[i]):
 				enemies[i].call(&"take_damage", 999.0, Vector2.RIGHT * 60.0, false, player)
 		await _frames(int(args.get("bleed", "20")))
+	if args.has("ping"):
+		for node in get_tree().get_nodes_in_group(&"pedestals"):
+			if Geo.cell_at((node as Node2D).global_position) == player.get(&"cell"):
+				player.set(&"_ping_cooldown", 0)
+				player.call(&"_ping", Vector2.RIGHT, (node as Node2D).global_position + Vector2(0, -6))
+				break
+		await _frames(int(args.ping))
 	if args.has("killboss"):
 		var bosses := get_tree().get_nodes_in_group(&"bosses")
 		player.set(&"_iframes", 9999.0)

@@ -135,6 +135,12 @@ func _draw() -> void:
 			draw_rect(Rect2(p, Vector2.ONE), Color(0.6, 0.5, 0.7, 0.12 + float(h % 5) * 0.04))
 	if lost:
 		Hud.outlined(self, get_theme_default_font(), Vector2(0, size.y - 4), "?", 8, Color("a5608b"), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 3)
+	# Live pings blink in the pinger's colour.
+	for node in get_tree().get_nodes_in_group(&"pings"):
+		var ping := node as Ping
+		var ping_pos := _cell_pos(ping.cell, origin)
+		if _inside(ping_pos + CELL * 0.5, span) and int(_time * 6.0) % 2 == 0:
+			draw_rect(Rect2(ping_pos + Vector2(CELL.x - 4, 1), Vector2(3, 3)), ping.color)
 	# Players.
 	for player in game.get(&"players"):
 		if not is_instance_valid(player):
