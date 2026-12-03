@@ -10,8 +10,8 @@ extends Node2D
 
 const STYLES := ["arrow", "chevron", "triangle", "dot", "line", "laser"]
 const STYLE_LABELS := { "arrow": "Arrow", "chevron": "Chevron", "triangle": "Triangle", "dot": "Dot", "line": "Dotted line", "laser": "Laser" }
-const ANCHOR_LABELS := { "gun": "Gun (centre)", "muzzle": "Gun barrel tip", "player": "Player" }
-const COLOR_MODE_LABELS := { "hero": "Hero colour", "custom": "Custom" }
+const ANCHOR_LABELS := { "gun": "Gun", "muzzle": "Barrel tip", "player": "Player" }
+const COLOR_MODE_LABELS := { "hero": "Hero", "custom": "Custom" }
 const OUTLINE := Color(0.05, 0.06, 0.08, 0.85)
 
 ## Hero colour (used when aim_color_mode is "hero").

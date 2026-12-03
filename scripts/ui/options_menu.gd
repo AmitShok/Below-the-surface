@@ -153,7 +153,7 @@ func _build() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_pix.add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(316, 194)
+	panel.custom_minimum_size = Vector2(364, 200)
 	center.add_child(panel)
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override(&"separation", 3)
@@ -277,7 +277,7 @@ func _build_crosshair() -> void:
 
 func _preview_box(caption: String) -> Control:
 	var box := PanelContainer.new()
-	box.custom_minimum_size = Vector2(78, 50)
+	box.custom_minimum_size = Vector2(72, 46)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("38734f")  # arena grass, so colours read in context
 	style.border_color = Color("1a1c2c")
@@ -302,7 +302,7 @@ func _preview_box(caption: String) -> Control:
 
 func _row_label(grid: GridContainer, text: String) -> void:
 	var label := _label(text, 17, Color("f4f4f4"))
-	label.custom_minimum_size.x = 84
+	label.custom_minimum_size.x = 88
 	grid.add_child(label)
 
 
@@ -342,7 +342,10 @@ func _toggle(grid: GridContainer, text: String, key: StringName) -> void:
 func _choice(grid: GridContainer, text: String, key: StringName, labels: Dictionary) -> void:
 	_row_label(grid, text)
 	var option := OptionButton.new()
-	option.custom_minimum_size.x = 66
+	option.custom_minimum_size.x = 74
+	# Same width for every dropdown (they would grow to their longest item).
+	option.fit_to_longest_item = false
+	option.clip_text = true
 	option.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	option.add_theme_font_size_override(&"font_size", 8)
 	option.get_popup().add_theme_font_size_override(&"font_size", 8)
@@ -478,7 +481,7 @@ func _build_aim() -> void:
 	row.add_child(previews)
 	previews.add_child(_label("PREVIEW", 15, Color("ffcd75")))
 	var box := PanelContainer.new()
-	box.custom_minimum_size = Vector2(78, 78)
+	box.custom_minimum_size = Vector2(64, 64)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("3b3643")
 	style.border_color = Color("1a1c2c")
@@ -510,7 +513,7 @@ func _build_aim() -> void:
 	_aim_preview_arrow.standalone = false
 	_aim_preview_arrow.hero_color = CharacterDB.get_character(&"ninja").color
 	_aim_preview.add_child(_aim_preview_arrow)
-	previews.add_child(_label("Shown for gamepad players", 13, LABEL_COLOR))
+	previews.add_child(_label("For gamepads", 13, LABEL_COLOR))
 
 
 func _animate_aim_preview(delta: float) -> void:

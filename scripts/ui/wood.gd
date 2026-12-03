@@ -145,14 +145,39 @@ static func theme() -> Theme:
 	t.set_icon(&"grabber_disabled", &"HSlider", texture("h_slidder_grabber_disabled"))
 	t.set_stylebox(&"panel", &"PanelContainer", _style("nine_path_bg_2", 5))
 	t.set_stylebox(&"panel", &"PopupMenu", _style("nine_path_bg_2", 5))
-	t.set_stylebox(&"panel", &"TabContainer", _style("nine_path_panel", 5))
-	t.set_stylebox(&"tab_selected", &"TabContainer", _style("tab_selected", 4))
-	t.set_stylebox(&"tab_unselected", &"TabContainer", _style("tab_unselected", 4))
-	t.set_stylebox(&"tab_hovered", &"TabContainer", _style("tab_hover", 4))
-	t.set_stylebox(&"tab_disabled", &"TabContainer", _style("tab_disabled", 4))
+	var page := _style("nine_path_bg_2", 5)
+	page.content_margin_left = 4
+	page.content_margin_right = 4
+	page.content_margin_top = 3
+	page.content_margin_bottom = 3
+	t.set_stylebox(&"panel", &"TabContainer", page)
+	# Slim wood scrollbars.
+	var bar := StyleBoxFlat.new()
+	bar.bg_color = Color(0.05, 0.05, 0.06, 0.6)
+	bar.content_margin_left = 2
+	bar.content_margin_right = 2
+	var knob := StyleBoxFlat.new()
+	knob.bg_color = Color("c8966b")
+	knob.content_margin_left = 2
+	knob.content_margin_right = 2
+	var knob_hot := knob.duplicate() as StyleBoxFlat
+	knob_hot.bg_color = GOLD
+	t.set_stylebox(&"scroll", &"VScrollBar", bar)
+	t.set_stylebox(&"grabber", &"VScrollBar", knob)
+	t.set_stylebox(&"grabber_highlight", &"VScrollBar", knob_hot)
+	t.set_stylebox(&"grabber_pressed", &"VScrollBar", knob_hot)
+	for pair in [[&"tab_selected", "tab_selected"], [&"tab_unselected", "tab_unselected"], [&"tab_hovered", "tab_hover"], [&"tab_disabled", "tab_disabled"]]:
+		# Its own copy (the shared button styles have other margins).
+		var tab := _style(pair[1], 4).duplicate() as StyleBoxTexture
+		tab.content_margin_left = 6
+		tab.content_margin_right = 6
+		tab.content_margin_top = 3
+		tab.content_margin_bottom = 2
+		t.set_stylebox(pair[0], &"TabContainer", tab)
 	t.set_color(&"font_selected_color", &"TabContainer", INK)
-	t.set_color(&"font_unselected_color", &"TabContainer", Color("3b2a22"))
+	t.set_color(&"font_unselected_color", &"TabContainer", Color("f2e6d8"))
 	t.set_color(&"font_hovered_color", &"TabContainer", INK)
+	t.set_color(&"font_outline_color", &"TabContainer", INK)
 	t.set_color(&"font_color", &"PopupMenu", TEXT)
 	t.set_color(&"font_hover_color", &"PopupMenu", GOLD)
 	_theme = t

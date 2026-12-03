@@ -48,6 +48,8 @@ func _exit_tree() -> void:
 	SpriteSheetUtil._strip_cache.clear()
 	Fx._debris.clear()
 	Blood.clear_cache()
+	Wood._theme = null
+	Wood._styles.clear()
 	Fx._unshaded = null
 	Player._light_tex = null
 	DamageNumber._normal_settings = null

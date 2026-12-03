@@ -230,6 +230,8 @@ func _build_heroes_screen() -> void:
 			_change_descent(1 if event.button_index == MOUSE_BUTTON_LEFT else -1))
 	_heroes_screen.add_child(_descent_line)
 	_descent_rule = Wood.label("", 8, Wood.MUTED)
+	_descent_rule.visible = false
+	_heroes_screen.add_child(_descent_rule)
 	_heroes_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_heroes_row.add_theme_constant_override(&"separation", 3)
 	_heroes_row.position = Vector2(0, 28)

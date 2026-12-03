@@ -67,9 +67,9 @@ func _ready() -> void:
 				await _pad(JOY_BUTTON_RIGHT_SHOULDER)
 				print("PADOPT tab: ", options.get(&"_tabs").current_tab)
 				await _frames(20)
-				_save()
 				await _pad(JOY_BUTTON_B)
 				print("PADOPT closed: ", not options.call(&"is_open"), " title menu visible: ", (menu.get(&"_menu") as Control).visible)
+				_save()
 				return
 			"padmenu":
 				# Gamepad A on the focused title button (SOLO RUN) opens hero select.
