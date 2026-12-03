@@ -160,17 +160,14 @@ func _build_menu() -> void:
 	_menu_panel = Wood.panel("nine_path_bg_2")
 	_menu_panel.modulate = Color(1, 1, 1, 0.92)
 	_root.add_child(_menu_panel)
-	_menu.add_theme_constant_override(&"separation", 2)
+	_menu.add_theme_constant_override(&"separation", 1)
 	_root.add_child(_menu)
 	_footer = Wood.label("", 8, Color("8e7c73"))
 	_root.add_child(_footer)
 	if Run.has_save():
-		_menu.add_child(Wood.button("CONTINUE", _continue, 104))
-		var summary := Wood.label(Run.save_short(), 8, Wood.MUTED)
-		summary.clip_text = true
-		summary.custom_minimum_size = Vector2(104, 9)
-		_menu.add_child(summary)
+		_menu.add_child(Wood.button("CONTINUE  (F%d)" % Run.save_floor(), _continue, 104))
 	_menu.add_child(Wood.button("SOLO RUN", func() -> void: _open_heroes(Mode.SOLO), 104))
+	_menu.add_child(Wood.button("DAILY RUN", _start_daily, 104))
 	_menu.add_child(Wood.button("COUCH CO-OP", func() -> void: _open_heroes(Mode.COUCH), 104))
 	_menu.add_child(Wood.button("ONLINE CO-OP", func() -> void: _show_screen(_online_screen), 104))
 	_menu.add_child(Wood.button("CODEX", func() -> void:
@@ -718,7 +715,11 @@ func _footer_text() -> String:
 	for challenge in ChallengeDB.CHALLENGES:
 		if Profile.is_done(challenge.id):
 			challenges += 1
-	return "CODEX  %d / %d FOUND     CHALLENGES  %d / %d" % [Profile.found.size(), total, challenges, ChallengeDB.CHALLENGES.size()]
+	var text := "CODEX  %d / %d FOUND     CHALLENGES  %d / %d" % [Profile.found.size(), total, challenges, ChallengeDB.CHALLENGES.size()]
+	var today := Profile.daily_best(Run.daily_date())
+	if today > 0:
+		text += "     DAILY BEST %d" % today
+	return text
 
 
 # --- Descent levels ---------------------------------------------------------------------
@@ -746,3 +747,14 @@ func _refresh_descent() -> void:
 	if Run.descent > 0:
 		var rule := String(DescentDB.LEVELS[Run.descent].desc)
 		_descent_line.text = "< D%d %s >  %s%s" % [Run.descent, String(DescentDB.LEVELS[Run.descent].name).to_upper(), rule, " (+ all below)" if Run.descent > 1 else ""]
+
+
+## Today's daily run: same seed and hero for everyone, Normal difficulty.
+func _start_daily() -> void:
+	if _leaving:
+		return
+	_leaving = true
+	Run.delete_save()
+	Run.start_daily()
+	Sound.play(&"ui_click")
+	SceneFader.change_scene("res://scenes/game.tscn", 0.6)

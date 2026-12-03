@@ -497,6 +497,8 @@ func _end_everywhere(result: String) -> void:
 
 func _finish_run(result: String) -> void:
 	_ending = true
+	if result != "victory":
+		Run.death_note = _death_note()
 	Run.end_run(result)
 	Sound.play(&"victory" if result == "victory" else &"game_over")
 	SceneFader.change_scene(END_SCENE, 0.8)
@@ -802,3 +804,12 @@ func rq_gamble(_peer: int, cell: Vector2i) -> void:
 			if child is SlotMachine:
 				room.gamble_reward(child.global_position + Vector2(0, 14))
 				return
+
+
+## "KILLED BY THE MAW" in a boss fight, else "DIED IN THE CATACOMBS".
+func _death_note() -> String:
+	for player in local_players():
+		var room := room_node(player.cell)
+		if room and room.get(&"boss") and is_instance_valid(room.get(&"boss")):
+			return "KILLED BY " + String(room.get(&"boss").call(&"display_name")).to_upper()
+	return "DIED IN " + String(theme.name).to_upper()

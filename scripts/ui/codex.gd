@@ -10,7 +10,7 @@ extends Control
 
 signal closed
 
-const TABS := ["ITEMS", "GUNS", "TRINKETS", "CHALLENGES"]
+const TABS := ["ITEMS", "GUNS", "TRINKETS", "CHALLENGES", "RECORDS"]
 const SLOT := 18
 const GAP := 2
 const PER_ROW := 11
@@ -23,9 +23,13 @@ var _entries: Array = []      # [type, id]
 var _time := 0.0
 var _move_cooldown := 0.0
 var _tab_buttons: Array[Button] = []
+## Hero faces, loaded up front (textures first loaded inside _draw show blank).
+var _faces := {}
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS
+	for id in CharacterDB.ORDER:
+		_faces[id] = load(CharacterDB.get_character(id).face)
 	size = Vector2(384, 216)
 	var panel := Wood.panel("nine_path_bg_2")
 	panel.position = Vector2(10, 38)
@@ -37,12 +41,12 @@ func _ready() -> void:
 	header.size = Vector2(384, 18)
 	add_child(header)
 	var row := HBoxContainer.new()
-	row.position = Vector2(54, 22)
+	row.position = Vector2(44, 22)
 	row.add_theme_constant_override(&"separation", 4)
 	add_child(row)
 	for i in TABS.size():
 		var index := i
-		var button := Wood.button(TABS[i], func() -> void: _set_tab(index), 66)
+		var button := Wood.button(TABS[i], func() -> void: _set_tab(index), 56)
 		button.focus_mode = Control.FOCUS_NONE
 		row.add_child(button)
 		_tab_buttons.append(button)
@@ -83,6 +87,9 @@ func _set_tab(index: int) -> void:
 		3:
 			for challenge in ChallengeDB.CHALLENGES:
 				_entries.append(["challenge", challenge])
+		4:
+			for run in Profile.history:
+				_entries.append(["run", run])
 	for i in _tab_buttons.size():
 		_tab_buttons[i].modulate = Color.WHITE if i == _tab else Color(0.6, 0.55, 0.55)
 	Sound.play(&"ui_hover")
@@ -116,9 +123,9 @@ func _process(delta: float) -> void:
 func _move(step: Vector2i) -> void:
 	if _entries.is_empty():
 		return
-	var per_row := 1 if _tab == 3 else PER_ROW
+	var per_row := 1 if _tab >= 3 else PER_ROW
 	var next := clampi(_selected + step.x + step.y * per_row, 0, _entries.size() - 1)
-	if _tab == 3:
+	if _tab >= 3:
 		next = clampi(_selected + step.y, 0, _entries.size() - 1)
 	if next != _selected:
 		_selected = next
@@ -160,7 +167,7 @@ func _gui_input(event: InputEvent) -> void:
 				return
 
 func _rect(i: int) -> Rect2:
-	if _tab == 3:
+	if _tab >= 3:
 		return Rect2(Vector2(18, 44 + i * 11), Vector2(232, 10))
 	return Rect2(GRID + Vector2((i % PER_ROW) * (SLOT + GAP), (i / PER_ROW) * (SLOT + GAP)), Vector2(SLOT, SLOT))
 
@@ -174,6 +181,8 @@ func _draw() -> void:
 	var found := 0
 	var total := 0
 	for entry in _entries:
+		if entry[0] == "run":
+			continue
 		if entry[0] == "challenge":
 			total += 1
 			found += 1 if Profile.is_done(entry[1].id) else 0
@@ -181,11 +190,18 @@ func _draw() -> void:
 			total += 1
 			found += 1 if Profile.is_found(entry[1]) else 0
 	var counter := ("COMPLETED %d / %d" if _tab == 3 else "DISCOVERED %d / %d") % [found, total]
+	if _tab == 4:
+		counter = "RUNS %d  WINS %d  BEST %d" % [Profile.count("runs"), Profile.count("wins"), Profile.count("best_score")]
+		found = Profile.count("wins")
+		total = maxi(1, Profile.count("runs"))
 	Hud.outlined(self, font, Vector2(18, 183), counter, 8, Wood.MUTED)
-	draw_rect(Rect2(140, 178, 106, 4), Hud.INK)
-	draw_rect(Rect2(141, 179, 104.0 * found / maxf(1.0, total), 2), Wood.GOLD)
+	if _tab != 4:
+		draw_rect(Rect2(140, 178, 106, 4), Hud.INK)
+		draw_rect(Rect2(141, 179, 104.0 * found / maxf(1.0, total), 2), Wood.GOLD)
 	if _tab == 3:
 		_draw_challenges(font)
+	elif _tab == 4:
+		_draw_runs(font)
 	else:
 		_draw_grid()
 	_draw_detail(font)
@@ -246,6 +262,9 @@ func _draw_detail(font: Font) -> void:
 	var x := DETAIL.position.x + 5
 	var y := DETAIL.position.y + 10
 	var width := DETAIL.size.x - 10
+	if entry[0] == "run":
+		_draw_run_detail(font, entry[1], x, y, width)
+		return
 	if entry[0] == "challenge":
 		var challenge: Dictionary = entry[1]
 		var complete := Profile.is_done(challenge.id)
@@ -343,7 +362,7 @@ func _icon(entry: Array) -> Texture2D:
 		"trinket":
 			return TrinketDB.icon(entry[1])
 		"hero":
-			return load(CharacterDB.get_character(entry[1]).face)
+			return _faces.get(entry[1])
 	return null
 
 func _def(entry: Array) -> Dictionary:
@@ -362,3 +381,55 @@ static func _type_of(id: StringName) -> String:
 	if GunDB.GUNS.has(id):
 		return "gun"
 	return "trinket"
+
+
+# --- Records -----------------------------------------------------------------------------
+
+func _draw_runs(font: Font) -> void:
+	if _entries.is_empty():
+		_wrap(font, "No runs yet. Every run you finish is kept here, with its score and build.", 22, 60, 220, Wood.MUTED)
+		return
+	for i in mini(_entries.size(), 11):
+		var run: Dictionary = _entries[i][1]
+		var rect := _rect(i)
+		if i == _selected:
+			draw_rect(rect.grow(1), Color(1, 1, 1, 0.12 + 0.06 * sin(_time * 6.0)))
+		var heroes: Array = run.get("heroes", [])
+		var face_x := rect.position.x + 1
+		for hero in heroes.slice(0, 2):
+			var tex: Texture2D = _faces.get(StringName(hero))
+			if tex == null:
+				continue
+			draw_texture_rect(tex, Rect2(Vector2(face_x, rect.position.y - 0.5), Vector2(10, 10)), false)
+			face_x += 11
+		var won: bool = run.get("won", false)
+		var color := Wood.GOLD if won else Wood.TEXT
+		var tag := ("D%d " % int(run.descent)) if int(run.get("descent", 0)) > 0 else ""
+		if run.get("daily", false):
+			tag = "DAILY " + tag
+		Hud.outlined(self, font, Vector2(rect.position.x + 26, rect.position.y + 8), "%sF%d  %s" % [tag, int(run.floor), "WIN" if won else "DIED"], 8, color)
+		Hud.outlined(self, font, Vector2(rect.position.x, rect.position.y + 8), "%d" % int(run.score), 8, Wood.MUTED, HORIZONTAL_ALIGNMENT_RIGHT, rect.size.x - 2)
+
+
+func _draw_run_detail(font: Font, run: Dictionary, x: float, y: float, width: float) -> void:
+	var won: bool = run.get("won", false)
+	y += _wrap(font, String(run.get("note", "")), x, y, width, Wood.GOLD if won else Color("e0394c"), true) + 2
+	var names := []
+	for hero in run.get("heroes", []):
+		names.append(String(CharacterDB.get_character(StringName(hero)).name))
+	y += _wrap(font, " & ".join(names) + ("  (co-op)" if run.get("coop", false) else ""), x, y, width, Wood.TEXT)
+	var t := int(run.get("time", 0))
+	y += _wrap(font, "Floor %d   %d:%02d" % [int(run.floor), t / 60, t % 60], x, y, width, Wood.MUTED)
+	y += _wrap(font, "%d kills   %d bosses" % [int(run.kills), int(run.get("bosses", 0))], x, y, width, Wood.MUTED)
+	if int(run.get("descent", 0)) > 0:
+		y += _wrap(font, DescentDB.level_name(int(run.descent)), x, y, width, Color("e0394c"))
+	y += _wrap(font, "SCORE %d" % int(run.score), x, y, width, Wood.GOLD, true) + 2
+	# The build: item icons.
+	var items: Array = run.get("items", [])
+	var per_row := int(width / 13.0)
+	for i in mini(items.size(), per_row * 3):
+		var at := Vector2(x + (i % per_row) * 13, y + (i / per_row) * 13)
+		if ItemDB.ITEMS.has(StringName(items[i])):
+			draw_texture_rect(ItemDB.icon(StringName(items[i])), Rect2(at, Vector2(11, 11)), false)
+	y += ceilf(mini(items.size(), per_row * 3) / float(per_row)) * 13 + 4
+	_wrap(font, String(run.get("date", "")).replace("T", " "), x, minf(y, DETAIL.end.y - 4), width, Color("695953"))

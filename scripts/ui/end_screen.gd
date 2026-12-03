@@ -67,6 +67,23 @@ func _ready() -> void:
 		_root.add_child(card)
 		_cards.append(card)
 
+	# How it ended and the score.
+	var score := Run.score()
+	var best := Profile.count("best_score")
+	var parts := PackedStringArray()
+	if Run.death_note != "" and not _won:
+		parts.append(Run.death_note)
+	parts.append("SCORE %s" % _thousands(score))
+	if score >= best and score > 0 and Profile.history.size() > 1:
+		parts.append("NEW BEST!")
+	if Run.daily:
+		parts.append("DAILY BEST %s" % _thousands(Profile.daily_best(Run.daily_date())))
+	var score_line := Wood.label("     ".join(parts), 8, Wood.GOLD)
+	_root.add_child(score_line)
+	score_line.position = origin + Vector2(0, 150)
+	score_line.size = Vector2(384, 10)
+	score_line.modulate.a = 0.0
+	score_line.create_tween().tween_property(score_line, "modulate:a", 1.0, 0.5).set_delay(1.1)
 	# Unlocked during this run (and the next Descent level after a win).
 	var unlocks: Array = Profile.run_unlocks.duplicate()
 	if _won and Run.descent < DescentDB.MAX:
@@ -183,3 +200,12 @@ func _player_card(state: PlayerState, width: float) -> Control:
 			grid.draw_string(font, Vector2(0, 50), "+%d more" % (icons.size() - shown), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Wood.MUTED))
 	card.add_child(grid)
 	return card
+
+
+static func _thousands(value: int) -> String:
+	var text := str(value)
+	var out := ""
+	while text.length() > 3:
+		out = "," + text.substr(text.length() - 3) + out
+		text = text.substr(0, text.length() - 3)
+	return text + out

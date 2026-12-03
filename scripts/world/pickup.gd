@@ -125,9 +125,11 @@ static func apply(kind_id: String, state: PlayerState, at: Vector2) -> void:
 	match kind_id:
 		"coin":
 			state.coins = mini(99, state.coins + 1)
+			Profile.best("most_coins", state.coins)
 			Sound.play(&"coin", at)
 		"coin5":
 			state.coins = mini(99, state.coins + 5)
+			Profile.best("most_coins", state.coins)
 			Sound.play(&"coin", at, 0.8)
 		"heart", "heart_half":
 			state.heal(2 if kind_id == "heart" else 1)

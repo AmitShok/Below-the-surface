@@ -54,6 +54,7 @@ func _on_enemy_killed(enemy: Node2D) -> void:
 	_combo_left = COMBO_WINDOW
 	Profile.add("kills")
 	Profile.best("best_combo", combo)
+	Run.run_best_combo = maxi(Run.run_best_combo, combo)
 	Sound.play(&"enemy_crit", at, 1.0 + minf(combo, 20) * 0.04)
 	Events.camera_kick.emit((at - _nearest_player_pos(at)).normalized() * 1.2)
 	if CALLOUTS.has(combo):
@@ -136,5 +137,6 @@ func mark_hurt(cell: Vector2i) -> void:
 
 func _on_boss_died(_boss: Node2D) -> void:
 	Profile.add("bosses")
+	Run.run_bosses += 1
 	if Run.players.size() > 1:
 		Profile.add("coop_bosses")

@@ -21,6 +21,14 @@ var locked: Array = []
 ## Descent level of this run (0 = normal; see DescentDB). The menu sets it
 ## before start_new; online, the host's value is used everywhere.
 var descent := 0
+## This run's tallies (for the score and the run history).
+var run_bosses := 0
+var run_elites := 0
+var run_best_combo := 0
+## Daily run: everyone gets the same seed and hero each (UTC) day.
+var daily := false
+## How the run ended ("Killed by The Maw", "Died in The Catacombs" ...).
+var death_note := ""
 
 
 func _ready() -> void:
@@ -55,9 +63,14 @@ func _process(delta: float) -> void:
 ## (solo) or { "character", "device" (couch: -1 keyboard, 0.. gamepad),
 ## "peer" (online owner), "name" }.
 func start_new(entries: Array, seed_value := 0, locked_list = null) -> void:
+	daily = false
 	run_seed = seed_value if seed_value != 0 else randi()
 	locked = locked_list if locked_list is Array else Profile.locked_ids()
 	Profile.run_unlocks.clear()
+	run_bosses = 0
+	run_elites = 0
+	run_best_combo = 0
+	death_note = ""
 	floor_number = 1
 	elapsed = 0.0
 	outcome = ""
@@ -114,6 +127,7 @@ func save_floor_start() -> void:
 		"elapsed": elapsed,
 		"locked": locked.map(func(id) -> String: return String(id)),
 		"descent": descent,
+		"daily": daily,
 		"players": players.map(func(p: PlayerState) -> Dictionary: return p.to_dict()),
 		"saved_at": Time.get_datetime_string_from_system(),
 	}
@@ -140,6 +154,7 @@ func load_save() -> bool:
 	elapsed = float(data.get("elapsed", 0.0))
 	locked = (data.get("locked", Profile.locked_ids()) as Array).map(func(id) -> StringName: return StringName(id))
 	descent = int(data.get("descent", 0))
+	daily = bool(data.get("daily", false))
 	outcome = ""
 	players.clear()
 	for entry in data.players:
@@ -176,6 +191,12 @@ func end_run(result: String) -> void:
 		for state in players:
 			if is_local(state):
 				Profile.add("wins_" + String(state.character))
+	Profile.record_run(_history_entry(result))
+	if daily:
+		Profile.record_daily(daily_date(), score())
+		Profile.add("daily_runs")
+	if result == "victory" and elapsed < 25.0 * 60.0:
+		Profile.add("fast_wins")
 	active = false
 	delete_save()
 
@@ -211,3 +232,61 @@ func save_short() -> String:
 	if data.players.size() == 1:
 		who = String(CharacterDB.get_character(StringName(data.players[0].get("character", "ninja"))).name).to_upper()
 	return "%s - FLOOR %d" % [who, int(data.floor)]
+
+
+# --- Score, history and the daily run ----------------------------------------------------
+
+## Floors reached, kills, bosses, elites, a win bonus (faster wins score
+## more), all multiplied up by the Descent level.
+func score() -> int:
+	var kills := 0
+	for state in players:
+		kills += state.kills
+	var total := (floor_number - 1) * 800 + kills * 10 + run_bosses * 600 + run_elites * 40 + run_best_combo * 15
+	if outcome == "victory":
+		total += 5000 + maxi(0, 3600 - int(elapsed))
+	return roundi(total * (1.0 + 0.25 * descent))
+
+
+func _history_entry(result: String) -> Dictionary:
+	var heroes := []
+	var items := []
+	var kills := 0
+	for state in players:
+		heroes.append(String(state.character))
+		kills += state.kills
+		for id in state.items:
+			items.append(String(id))
+	return {
+		"date": Time.get_datetime_string_from_system(false, true), "won": result == "victory",
+		"heroes": heroes, "floor": floor_number, "time": int(elapsed), "kills": kills,
+		"bosses": run_bosses, "score": score(), "descent": descent, "daily": daily,
+		"note": "ESCAPED THE DEPTHS" if result == "victory" else death_note, "items": items,
+		"coop": players.size() > 1, "seed": run_seed,
+	}
+
+
+## Today's date (UTC), the daily seed's key.
+static func daily_date() -> String:
+	return Time.get_date_string_from_system(true)
+
+
+static func daily_seed() -> int:
+	return absi(hash("below-the-surface-daily-" + daily_date())) + 1
+
+
+## The daily hero: one of the four starting heroes, picked by the date.
+static func daily_hero() -> StringName:
+	return CharacterDB.ORDER[daily_seed() % 4]
+
+
+## Starts today's daily run (solo, Normal difficulty).
+func start_daily() -> void:
+	descent = 0
+	start_new([{ "character": String(daily_hero()), "device": -1 }], daily_seed(), [])
+	daily = true
+
+
+## The floor a saved run continues from (1 if there is no save).
+func save_floor() -> int:
+	return int(_read().get("floor", 1))

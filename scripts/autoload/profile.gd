@@ -7,10 +7,13 @@ signal unlocked(challenge: Dictionary)
 signal discovered(id: StringName)
 
 const PATH := "user://profile.json"
+const HISTORY_MAX := 50
 
 var found := {}        # String id -> true (items, guns, trinkets)
 var counters := {}     # String -> int
 var done := {}         # challenge id -> true
+var history: Array = []  # newest first, at most HISTORY_MAX run summaries
+var daily := {}         # "YYYY-MM-DD" -> best daily score
 ## Unlocked during the current run (shown on the end screen).
 var run_unlocks: Array = []
 var _dirty := false
@@ -133,7 +136,7 @@ func save() -> void:
 		return
 	var file := FileAccess.open(PATH, FileAccess.WRITE)
 	if file:
-		file.store_string(JSON.stringify({ "found": found, "counters": counters, "done": done }))
+		file.store_string(JSON.stringify({ "found": found, "counters": counters, "done": done, "history": history, "daily": daily }))
 
 
 func load_profile() -> void:
@@ -147,6 +150,8 @@ func load_profile() -> void:
 		found = data.get("found", {})
 		counters = data.get("counters", {})
 		done = data.get("done", {})
+		history = data.get("history", [])
+		daily = data.get("daily", {})
 
 
 ## Wipes everything (Options -> reset progress, tests).
@@ -154,6 +159,8 @@ func reset() -> void:
 	found = {}
 	counters = {}
 	done = {}
+	history = []
+	daily = {}
 	_mark()
 
 
@@ -163,4 +170,42 @@ func use_test_profile() -> void:
 	found = {}
 	counters = {}
 	done = {}
+	history = []
+	daily = {}
 	_dirty = false
+
+
+# --- Run history ---------------------------------------------------------------------
+
+## A finished run joins the history (newest first) and the lifetime stats.
+func record_run(entry: Dictionary) -> void:
+	history.push_front(entry)
+	while history.size() > HISTORY_MAX:
+		history.pop_back()
+	add("runs")
+	add("seconds_played", int(entry.get("time", 0)))
+	best("best_score", int(entry.get("score", 0)))
+	best("best_floor", int(entry.get("floor", 1)))
+	for hero in entry.get("heroes", []):
+		add("plays_" + String(hero))
+
+
+func record_daily(date: String, score: int) -> void:
+	daily[date] = maxi(int(daily.get(date, 0)), score)
+	_mark()
+
+
+func daily_best(date: String) -> int:
+	return int(daily.get(date, 0))
+
+
+## The hero played most often ("" if none yet).
+func favourite_hero() -> StringName:
+	var best_id: StringName = &""
+	var best_count := 0
+	for id in CharacterDB.ORDER:
+		var c := count("plays_" + String(id))
+		if c > best_count:
+			best_count = c
+			best_id = id
+	return best_id

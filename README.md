@@ -92,8 +92,9 @@ Open the folder in the Godot Project Manager and press **Run** (F5). The main sc
 - **Chests.**
   - Brown chests are free and spill 2-3 everyday pickups, rarely a trinket.
   - Gold chests need a key. They hold 4-6 valuable pickups (gold coins, full hearts, armor, keys), often a trinket, and in rare cases an item or a gun.
-- **Challenges and unlocks.** 14 challenges unlock items, guns and trinkets, for example kill 250 monsters, reach a 25 kill combo, open 5 locked chests or win a run. Locked things never appear in a run until their challenge is done. Progress is saved in `user://profile.json`.
-  - Unlockable items: Tesla Link, Bat Wings, Blood Pact, Holy Grail, Reaper's Sickle (kill 15 elites), Blood Rite (10 altar sacrifices) and Bone Die (reach The Abyss).
+- **Challenges and unlocks.** 20 challenges unlock heroes, items, guns and trinkets, for example kill 250 monsters, reach a 25 kill combo, open 5 locked chests or win a run. Locked things never appear in a run until their challenge is done. Progress is saved in `user://profile.json`.
+  - Unlockable heroes: Gen the Master (clear 25 fights without a scratch) and Osso the Restless (die 10 times).
+  - Unlockable items: Tesla Link, Bat Wings, Blood Pact, Holy Grail, Reaper's Sickle (kill 15 elites), Blood Rite (10 altar sacrifices), Bone Die (reach The Abyss), Storm Hammer (finish 3 daily runs), Demon Core (win on Descent 1), Golden Bullets (hold 99 coins) and Anvil (win in under 25 minutes).
   - Unlockable guns: Storm Coil, Gatling and Seeker Launcher.
   - Unlockable trinkets: Four-Leaf Clover, Gold Tooth, Fuse Cap and Bone Charm.
 - **Codex** (main menu). Lists every item, gun and trinket:
@@ -101,12 +102,15 @@ Open the folder in the Godot Project Manager and press **Run** (F5). The main sc
   - Things you haven't found yet are dark silhouettes.
   - Locked things have a padlock and name their challenge.
   - A Challenges tab shows progress bars and rewards.
+  - A Records tab lists your last 50 runs: heroes, floor reached, how it ended ("KILLED BY THE MAW"), score, time, kills, bosses and the build. Lifetime runs, wins and best score are shown underneath.
+- **Score.** Every run is scored on floors reached, kills, bosses, elites and best combo, plus a win bonus that is bigger the faster you win, all multiplied by the Descent level. The end screen shows the score and how the run ended, and marks a new best.
+- **Daily run** (main menu). One seed and one starting hero per day (UTC), the same for everyone, on Normal with every item in the pool. Your best daily score for today shows under the title menu and on the end screen.
 - **Tesla Link** (quality 3) works like Isaac's Technology Zero. When you fire, the new shot links by lightning to your most recent shot still in flight. A lost link is never re-made (the shot hit something, expired or bounced), but later shots can still link to that shot, so a stream of bullets becomes a crackling chain. Familiar shots join in. Arcs deal 30% of the bullet's damage 15 times a second to anything they cross, with no length limit.
 - **27 synergies.** Owning certain item or gun pairs unlocks a bonus with a rainbow "SYNERGY!" popup, for example Napalm, Storm Front, Railgun, Faraday Cage (Tesla Link + Thunder Scroll), Thunderstorm (Storm Coil + Tesla Link), Hemomancy (Blood Pact + Blood Rite) and Gravedigger (Rusty Shovel + Pickaxe). The active item you hold counts towards synergies.
 - **19 guns** (4 starters + 15 found), drawn 1:1 in Aseprite. They include a pistol, revolver, crossbow, spark wand, SMG, shotgun, bubble gun, rifle, flamethrower, ricochet gun, splitter, rocket launcher, ray gun, zapper, star ring, gatling, homing launcher and the **Storm Coil**. The Storm Coil is a hitscan gun whose bolt hits the enemy nearest your aim and chains to 3 more. Found guns have limited ammo; ammo crates refill them. You carry up to 8 guns.
 - **Gungeon touches.** Dodge-roll i-frames with afterimages, armor that absorbs a hit and clears nearby bullets, a gun inventory, free and key-locked chests.
 - **Isaac touches.** Half-heart health, coins/bombs/keys, pedestal item banners with quality colours, a pickup pose, a minimap with room icons and markers for items, chests and pickups left behind in visited rooms (hold M for the full map), icons over the doors of treasure, shop, boss and secret rooms, rocks you can bomb, and shops.
-- **4 heroes** (Ninja Adventure): Kaze the Ninja, Tetsu the Samurai, Rin the Hunter and Hiko the Sorcerer, each with their own hearts, starting gun and perk.
+- **6 heroes** (Ninja Adventure): Kaze the Ninja, Tetsu the Samurai, Rin the Hunter and Hiko the Sorcerer, plus two you unlock: Gen the Master (crits often, hits hard, rolls quickly) and Osso the Restless (1 heart but 3 bone armor, +25% damage). Each has their own hearts, starting gun, perk and hand-drawn dodge roll. Locked heroes show as silhouettes with their challenge on the hero-select screen.
 - **Floor-start save.** Quitting mid-floor and pressing Continue rebuilds the same floor from its seed with the inventory you had when you arrived.
 - **Descent levels** (difficulty after your first win). Winning a run unlocks Descent 1, and winning at a level unlocks the next, up to 8. Pick the level on the hero-select screen with W/S or the d-pad (or click it). Each level adds its rule on top of all the ones below:
   1. Hard: monsters and bosses have 25% more HP.

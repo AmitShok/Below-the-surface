@@ -89,6 +89,9 @@ func _ready() -> void:
 						Profile.discover(StringName(id))
 				for counter in [["kills", 300], ["bosses", 2], ["best_combo", 14], ["purchases", 10]]:
 					Profile.add(counter[0], counter[1])
+				var notes := ["KILLED BY THE MAW", "DIED IN THE CATACOMBS", "ESCAPED THE DEPTHS", "KILLED BY THE BROOD MOTHER"]
+				for r in 6:
+					Profile.record_run({ "date": "2026-12-0%dT21:14:00" % (r + 1), "won": r == 2, "heroes": [["ninja", "hunter", "samurai"][r % 3]] + (["sorcerer"] if r == 4 else []), "floor": [7, 2, 7, 4, 3, 5][r], "time": 600 + r * 97, "kills": 80 + r * 31, "bosses": [6, 1, 7, 3, 2, 4][r], "score": 4000 + r * 1733, "descent": 1 if r == 1 else 0, "daily": r == 3, "note": notes[r % 4], "items": ["fortune_cookie", "bat_wings", "tesla_link", "ruby", "holy_grail"], "coop": r == 4 })
 				var codex: Node = menu.get(&"_codex")
 				menu.call(&"_hide_all")
 				codex.call(&"open")

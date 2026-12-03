@@ -519,6 +519,7 @@ func _die(source: Node2D) -> void:
 		if room:
 			room.call(&"drop_pickup", ["coin5", "heart", "key", "bomb", "armor", "coin5"].pick_random(), global_position)
 		Profile.add("elites")
+		Run.run_elites += 1
 	if def.has("spawn_on_death") and room:
 		for i in 2:
 			room.call(&"spawn_enemy", def.spawn_on_death, global_position + Vector2(randf_range(-8, 8), randf_range(-6, 6)))

@@ -18,6 +18,7 @@ func _ready() -> void:
 	_test_stats()
 	_test_save_roundtrip()
 	_test_descent()
+	_test_daily_and_history()
 	print("TEST RESULT: %s (%d failures)" % ["PASS" if _fails == 0 else "FAIL", _fails])
 	Sound.quit_game(1 if _fails > 0 else 0)
 
@@ -233,3 +234,21 @@ func _test_descent() -> void:
 	Run.descent = 0
 	Run.start_new([&"samurai"], 99)
 	_check(Run.players[0].max_hp == int(CharacterDB.get_character(&"samurai").hearts) * 2, "Normal keeps every heart")
+
+
+func _test_daily_and_history() -> void:
+	Run.start_daily()
+	var seed_a := Run.run_seed
+	var hero_a := Run.players[0].character
+	_check(Run.daily, "daily run is flagged")
+	Run.start_daily()
+	_check(Run.run_seed == seed_a and Run.players[0].character == hero_a, "daily seed and hero are fixed for the day")
+	_check(hero_a in CharacterDB.ORDER.slice(0, 4), "daily hero is a starting hero")
+	var before := Profile.history.size()
+	Run.floor_number = 3
+	Run.end_run("dead")
+	_check(Profile.history.size() == before + 1, "a finished run joins the history")
+	_check(int(Profile.history[0].floor) == 3 and Profile.history[0].daily, "history keeps floor and daily flag")
+	_check(Profile.daily_best(Run.daily_date()) == Run.score(), "daily best is recorded")
+	Run.start_new([&"ninja"], 5)
+	_check(not Run.daily, "a normal run is not daily")

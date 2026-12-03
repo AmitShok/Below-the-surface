@@ -23,6 +23,10 @@ const CHALLENGES := [
 	{ "id": "abyss_walker", "name": "Abyss Walker", "desc": "Reach The Abyss (floor 7)", "counter": "deepest", "goal": 7, "unlocks": [&"bone_die"] },
 	{ "id": "master_class", "name": "Master Class", "desc": "Clear 25 fights without a scratch", "counter": "flawless", "goal": 25, "unlocks": [&"master"] },
 	{ "id": "restless", "name": "Restless", "desc": "Die 10 times", "counter": "deaths", "goal": 10, "unlocks": [&"skeleton"] },
+	{ "id": "daily_devotion", "name": "Daily Devotion", "desc": "Finish 3 daily runs", "counter": "daily_runs", "goal": 3, "unlocks": [&"storm_hammer"] },
+	{ "id": "descender", "name": "Descender", "desc": "Win a run on Descent 1 or deeper", "counter": "descent_unlocked", "goal": 2, "unlocks": [&"demon_core"] },
+	{ "id": "hoarder", "name": "Hoarder", "desc": "Hold 99 coins at once", "counter": "most_coins", "goal": 99, "unlocks": [&"golden_bullets"] },
+	{ "id": "speed_demon", "name": "Speed Demon", "desc": "Win a run in under 25 minutes", "counter": "fast_wins", "goal": 1, "unlocks": [&"anvil"] },
 ]
 
 
