@@ -113,7 +113,7 @@ func _draw() -> void:
 		else:
 			quality = int(GunDB.get_gun(entry[1]).quality)
 			tex = GunDB.icon(entry[1])
-		var frame_color: Color = ItemDB.QUALITY_COLORS[quality]
+		var frame_color: Color = ItemDB.quality_color(quality)
 		draw_rect(rect, Color(0.05, 0.06, 0.06, 0.8))
 		draw_rect(rect, frame_color * Color(1, 1, 1, 0.8), false)
 		if entry[0] == "gun" and state.guns[i - state.items.size()].id == state.current_gun().get("id"):
@@ -153,7 +153,7 @@ func _draw() -> void:
 			title = gun.name
 			desc = gun.desc
 			quality = int(gun.quality)
-		Hud.outlined(self, font, Vector2(8, 158), "%s  [%s]" % [title.to_upper(), ItemDB.QUALITY_NAMES[quality].to_upper()], 8, ItemDB.QUALITY_COLORS[quality])
+		Hud.outlined(self, font, Vector2(8, 158), "%s  [%s]" % [title.to_upper(), ItemDB.QUALITY_NAMES[quality].to_upper()], 8, ItemDB.quality_color(quality))
 		draw_string(font, Vector2(8, 168), desc, HORIZONTAL_ALIGNMENT_LEFT, SIZE.x - 16, 8, Wood.TEXT)
 	# Synergies.
 	var syn := []

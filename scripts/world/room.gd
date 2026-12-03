@@ -248,13 +248,11 @@ func _process(delta: float) -> void:
 func _build_start() -> void:
 	if floor_number != 1:
 		return
-	var lines := [
-		"WASD MOVE    MOUSE AIM + SHOOT",
-		"SPACE ROLL    E BOMB    Q ITEM",
-		"R RELOAD    TAB SWAP GUN    M MAP",
-	]
+	var lines := Controls.help_lines()
+	var labels: Array[Label] = []
 	for i in lines.size():
 		var label := Label.new()
+		labels.append(label)
 		label.text = lines[i]
 		label.add_theme_font_size_override(&"font_size", 8)
 		label.modulate = Color(1, 1, 1, 0.45)
@@ -265,7 +263,11 @@ func _build_start() -> void:
 		label.position = Vector2(Geo.WALL, 128 + i * 12)
 		label.z_index = -15
 		add_child(label)
-
+	# The help follows the device you use and your bindings.
+	Fx.link(self, Controls.device_changed, func(_pad: bool) -> void:
+		var fresh := Controls.help_lines()
+		for i in labels.size():
+			labels[i].text = fresh[i])
 
 func _build_treasure() -> void:
 	var center := Geo.ROOM_SIZE * 0.5 + Vector2(0, 8)
@@ -753,6 +755,8 @@ func _build_dread() -> void:
 	rng.seed = info.seed + 991
 	_build_wall_blood(rng)
 	var splats := rng.randi_range(0, int(theme.get("blood", 0)))
+	if Blood.level() == "off":
+		splats = 0
 	for i in splats:
 		var decal := Sprite2D.new()
 		decal.texture = Blood.POOLS[rng.randi_range(0, 2)]
@@ -910,6 +914,8 @@ func gamble_reward(at: Vector2) -> void:
 ## Blood on the walls: splatters on the wall faces with drips running down,
 ## and long hand-drawn smears. More of it the deeper the floor.
 func _build_wall_blood(rng: RandomNumberGenerator) -> void:
+	if Blood.level() == "off":
+		return
 	var amount := int(round(float(theme.get("blood", 0)) * 1.4))
 	for i in amount:
 		var side := rng.randi_range(0, 3)

@@ -42,6 +42,20 @@ const DEFAULTS := {
 		"crosshair_recoil": true,
 		"crosshair_hit_marker": true,
 	},
+	"access": {
+		"gore": "full",            # full / reduced / off
+		"flash_strength": 1.0,     # screen and light flashes
+		"colorblind": "off",       # off / on (rarity colours anyone can tell apart)
+		"large_hud": false,
+	},
+	# Bindings: keyboard keys (physical keycodes) and gamepad buttons.
+	"controls": {
+		"key_move_up": KEY_W, "key_move_down": KEY_S, "key_move_left": KEY_A, "key_move_right": KEY_D,
+		"key_roll": KEY_SPACE, "key_bomb": KEY_E, "key_active_item": KEY_Q, "key_reload": KEY_R,
+		"key_swap_gun": KEY_TAB, "key_map": KEY_M, "key_build": KEY_I, "key_ping": KEY_G,
+		"pad_roll": JOY_BUTTON_B, "pad_bomb": JOY_BUTTON_X, "pad_active": JOY_BUTTON_Y, "pad_reload": JOY_BUTTON_A,
+		"pad_ping": JOY_BUTTON_DPAD_UP, "pad_build": JOY_BUTTON_BACK,
+	},
 	"aim": {
 		"aim_style": "arrow",
 		"aim_anchor": "gun",
@@ -98,7 +112,7 @@ func set_value(key: StringName, new_value: Variant) -> void:
 	changed.emit(key)
 
 
-## Restores one section ("audio", "video", "crosshair", "aim") to defaults.
+## Restores one section ("audio", "video", "crosshair", "aim", "access", "controls") to defaults.
 func reset_section(section: String) -> void:
 	for key in DEFAULTS[section]:
 		_values[StringName(key)] = DEFAULTS[section][key]

@@ -193,7 +193,7 @@ func _player_card(state: PlayerState, width: float) -> Control:
 		for i in shown:
 			var at := Vector2((i % per_row) * 13, (i / per_row) * 13)
 			grid.draw_rect(Rect2(at, Vector2(12, 12)), Color(0.04, 0.05, 0.05, 0.8))
-			grid.draw_rect(Rect2(at, Vector2(12, 12)), ItemDB.QUALITY_COLORS[icons[i][1]] * Color(1, 1, 1, 0.6), false)
+			grid.draw_rect(Rect2(at, Vector2(12, 12)), ItemDB.quality_color(icons[i][1]) * Color(1, 1, 1, 0.6), false)
 			var tex: Texture2D = icons[i][0]
 			grid.draw_texture_rect(tex, Rect2(at + Vector2(1, 1), Vector2(10, 10)), false)
 		if icons.size() > shown:

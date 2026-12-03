@@ -11,7 +11,7 @@ var args := {}
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var scenario: String = args.get("scenario", "start")
-	if scenario in ["menu", "select", "couch", "online", "codex", "padmenu", "padoptions", "options"]:
+	if scenario in ["menu", "select", "couch", "online", "codex", "padmenu", "padoptions", "options", "rebind"]:
 		if args.has("save"):
 			# A mid-run save so the menu shows CONTINUE (removed again below).
 			Run.start_new([&"hunter"], 5)
@@ -43,6 +43,35 @@ func _ready() -> void:
 				menu.call(&"_hide_all")
 				opts.call(&"open")
 				opts.get(&"_tabs").current_tab = int(args.get("tab", "0"))
+			"rebind":
+				var opt: Node = menu.get(&"_options")
+				menu.call(&"_hide_all")
+				opt.call(&"open")
+				var old_key = Settings.value(&"key_roll")
+				var old_pad = Settings.value(&"pad_roll")
+				opt.set(&"_capture", { "setting": "key_roll", "kind": "key", "button": null })
+				var key := InputEventKey.new()
+				key.physical_keycode = KEY_F
+				key.pressed = true
+				Input.parse_input_event(key)
+				await _frames(3)
+				var has_f := false
+				for e in InputMap.action_get_events(&"roll"):
+					if e is InputEventKey and e.physical_keycode == KEY_F:
+						has_f = true
+				print("REBIND key: ", Controls.binding_name(&"key_roll"), " in input map: ", has_f)
+				opt.set(&"_capture", { "setting": "pad_roll", "kind": "pad", "button": null })
+				var pad_event := InputEventJoypadButton.new()
+				pad_event.button_index = JOY_BUTTON_RIGHT_STICK
+				pad_event.pressed = true
+				Input.parse_input_event(pad_event)
+				await _frames(3)
+				print("REBIND pad: ", Controls.binding_name(&"pad_roll"), " = ", Controls.pad(&"roll") == JOY_BUTTON_RIGHT_STICK)
+				Settings.set_value(&"key_roll", old_key)
+				Settings.set_value(&"pad_roll", old_pad)
+				print("REBIND restored: ", Controls.binding_name(&"key_roll"), " ", Controls.binding_name(&"pad_roll"))
+				_save()
+				return
 			"padoptions":
 				# Drive the options screen with gamepad buttons only.
 				var options: Node = menu.get(&"_options")
@@ -120,6 +149,17 @@ func _ready() -> void:
 		await _frames(int(args.get("wait", "150")))
 		_save()
 		return
+	# Inspection: setting=key:value (in memory only, never saved).
+	for pair in String(args.get("setting", "")).split(";", false):
+		var kv := pair.split(":")
+		var v: Variant = kv[1]
+		if kv[1] in ["true", "false"]:
+			v = kv[1] == "true"
+		elif kv[1].is_valid_float():
+			v = float(kv[1])
+		Settings._values[StringName(kv[0])] = v
+	if args.has("pad"):
+		Controls.using_pad = true
 	var count := int(args.get("players", "1"))
 	if scenario == "split":
 		count = maxi(count, 2)

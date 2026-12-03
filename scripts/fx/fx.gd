@@ -154,7 +154,7 @@ static func light_flash(at: Vector2, radius_scale: float, color: Color, duration
 	light.texture = Player._light_texture()
 	light.texture_scale = radius_scale
 	light.color = color
-	light.energy = 2.2
+	light.energy = 2.2 * float(Settings.value(&"flash_strength"))
 	layer().add_child(light)
 	light.global_position = at
 	var tween := light.create_tween()

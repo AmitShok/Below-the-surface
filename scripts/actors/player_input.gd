@@ -68,26 +68,26 @@ func shooting() -> bool:
 
 func roll_pressed() -> bool:
 	if is_keyboard():
-		return Input.is_action_just_pressed(&"roll") or _pad0() and _pad_just(0, &"roll", _trigger(0, JOY_AXIS_TRIGGER_LEFT) or Input.is_joy_button_pressed(0, JOY_BUTTON_B))
-	return _pad_just(device, &"roll", _trigger(device, JOY_AXIS_TRIGGER_LEFT) or Input.is_joy_button_pressed(device, JOY_BUTTON_B))
+		return Input.is_action_just_pressed(&"roll") or _pad0() and _pad_just(0, &"roll", _trigger(0, JOY_AXIS_TRIGGER_LEFT) or Input.is_joy_button_pressed(0, Controls.pad(&"roll")))
+	return _pad_just(device, &"roll", _trigger(device, JOY_AXIS_TRIGGER_LEFT) or Input.is_joy_button_pressed(device, Controls.pad(&"roll")))
 
 
 func bomb_pressed() -> bool:
 	if is_keyboard():
-		return Input.is_action_just_pressed(&"bomb") or _pad0() and _pad_just(0, &"bomb", Input.is_joy_button_pressed(0, JOY_BUTTON_X))
-	return _pad_just(device, &"bomb", Input.is_joy_button_pressed(device, JOY_BUTTON_X))
+		return Input.is_action_just_pressed(&"bomb") or _pad0() and _pad_just(0, &"bomb", Input.is_joy_button_pressed(0, Controls.pad(&"bomb")))
+	return _pad_just(device, &"bomb", Input.is_joy_button_pressed(device, Controls.pad(&"bomb")))
 
 
 func active_pressed() -> bool:
 	if is_keyboard():
-		return Input.is_action_just_pressed(&"active_item") or _pad0() and _pad_just(0, &"active", Input.is_joy_button_pressed(0, JOY_BUTTON_Y))
-	return _pad_just(device, &"active", Input.is_joy_button_pressed(device, JOY_BUTTON_Y))
+		return Input.is_action_just_pressed(&"active_item") or _pad0() and _pad_just(0, &"active", Input.is_joy_button_pressed(0, Controls.pad(&"active")))
+	return _pad_just(device, &"active", Input.is_joy_button_pressed(device, Controls.pad(&"active")))
 
 
 func reload_pressed() -> bool:
 	if is_keyboard():
-		return Input.is_action_just_pressed(&"reload") or _pad0() and _pad_just(0, &"reload", Input.is_joy_button_pressed(0, JOY_BUTTON_A))
-	return _pad_just(device, &"reload", Input.is_joy_button_pressed(device, JOY_BUTTON_A))
+		return Input.is_action_just_pressed(&"reload") or _pad0() and _pad_just(0, &"reload", Input.is_joy_button_pressed(0, Controls.pad(&"reload")))
+	return _pad_just(device, &"reload", Input.is_joy_button_pressed(device, Controls.pad(&"reload")))
 
 
 ## -1 / 0 / +1 gun cycling.
@@ -135,5 +135,5 @@ func _pad_just(pad: int, key: StringName, down: bool) -> bool:
 ## Ping: G or middle mouse; on a pad, d-pad up or a right-stick click.
 func ping_pressed() -> bool:
 	if is_keyboard():
-		return Input.is_action_just_pressed(&"ping") or _pad0() and _pad_just(0, &"ping", Input.is_joy_button_pressed(0, JOY_BUTTON_DPAD_UP) or Input.is_joy_button_pressed(0, JOY_BUTTON_RIGHT_STICK))
-	return _pad_just(device, &"ping", Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_UP) or Input.is_joy_button_pressed(device, JOY_BUTTON_RIGHT_STICK))
+		return Input.is_action_just_pressed(&"ping") or _pad0() and _pad_just(0, &"ping", Input.is_joy_button_pressed(0, Controls.pad(&"ping")) or Input.is_joy_button_pressed(0, JOY_BUTTON_RIGHT_STICK))
+	return _pad_just(device, &"ping", Input.is_joy_button_pressed(device, Controls.pad(&"ping")) or Input.is_joy_button_pressed(device, JOY_BUTTON_RIGHT_STICK))

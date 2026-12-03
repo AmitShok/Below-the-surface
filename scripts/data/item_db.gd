@@ -17,6 +17,17 @@ const A := "res://assets/art/items/"
 
 const QUALITY_NAMES := ["Junk", "Common", "Rare", "Epic", "Legendary"]
 const QUALITY_COLORS := [Color("8e7c73"), Color("f2eaf1"), Color("79b8ce"), Color("d3a2c0"), Color("ffcb8d")]
+## Colourblind-safe rarity colours (Okabe-Ito): grey, white, sky blue,
+## reddish purple, yellow - distinct for every common colour vision type.
+const QUALITY_COLORS_SAFE := [Color("8e8e8e"), Color("f2f2f2"), Color("56b4e9"), Color("cc79a7"), Color("f0e442")]
+
+
+## The rarity colour to show (follows the colourblind setting).
+static func quality_color(quality: int) -> Color:
+	var q := clampi(quality, 0, 4)
+	if Engine.get_main_loop() and String(Settings.value(&"colorblind")) == "on":
+		return QUALITY_COLORS_SAFE[q]
+	return QUALITY_COLORS[q]
 
 const ITEMS := {
 	# --- Quality 0 ------------------------------------------------------------

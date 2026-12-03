@@ -152,6 +152,9 @@ func _ready() -> void:
 		var tween := create_tween()
 		tween.tween_interval(0.8)
 		tween.tween_callback(func() -> void: _boss_bar.visible = false))
+	Fx.link(self, Settings.changed, func(key: StringName) -> void:
+		if key == &"large_hud":
+			_fit())
 	get_viewport().size_changed.connect(_fit)
 	_fit()
 	_show_floor_banner()
@@ -160,8 +163,9 @@ func _ready() -> void:
 ## Root = the viewport in world pixels (1152x648 / 3 = 384x216).
 func _fit() -> void:
 	var size := get_viewport().get_visible_rect().size
-	_root.scale = Vector2.ONE * SCALE
-	_root.size = size / SCALE
+	var s := hud_scale(size)
+	_root.scale = Vector2.ONE * s
+	_root.size = size / s
 	_layout()
 
 
@@ -245,11 +249,11 @@ func _fade(control: CanvasItem, fade_in: float, hold: float, fade_out: float) ->
 
 func _on_item_banner(title: String, subtitle: String, quality: int) -> void:
 	_banner.text = title.to_upper()
-	_banner.add_theme_color_override(&"font_color", ItemDB.QUALITY_COLORS[clampi(quality, 0, 4)])
+	_banner.add_theme_color_override(&"font_color", ItemDB.quality_color(clampi(quality, 0, 4)))
 	_banner_sub.text = "%s  -  %s" % [subtitle, ItemDB.QUALITY_NAMES[clampi(quality, 0, 4)]]
 	for label in [_banner, _banner_sub]:
 		_fade(label, 0.15, 2.0, 0.5)
-	_ribbon_color = ItemDB.QUALITY_COLORS[clampi(quality, 0, 4)]
+	_ribbon_color = ItemDB.quality_color(clampi(quality, 0, 4))
 	_ribbon.queue_redraw()
 	_fade(_ribbon, 0.15, 2.0, 0.5)
 	_banner.position.x = -40
@@ -462,7 +466,7 @@ func _update_build_overlay() -> void:
 				who = state.index
 				break
 	for state in Run.players:
-		if who < 0 and Run.is_local(state) and state.device >= 0 and Input.is_joy_button_pressed(state.device, JOY_BUTTON_BACK):
+		if who < 0 and Run.is_local(state) and state.device >= 0 and Input.is_joy_button_pressed(state.device, Controls.pad(&"build")):
 			who = state.index
 	if who < 0 and Input.is_action_pressed(&"build") and not Run.players.is_empty():
 		who = 0
@@ -528,3 +532,9 @@ func _letterbox(hold: float) -> void:
 	tween.parallel().tween_method(func(v: float) -> void:
 		_bar_bottom.size.y = v
 		_bar_bottom.position.y = h - v, 22.0, 0.0, 0.5)
+
+
+## Whole-pixel HUD scale: 3 at 1152x648 (one step more with Large HUD).
+static func hud_scale(size: Vector2) -> float:
+	var base := maxf(1.0, floorf(minf(size.x / 384.0, size.y / 216.0)))
+	return base + (1.0 if bool(Settings.value(&"large_hud")) else 0.0)

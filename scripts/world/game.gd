@@ -180,7 +180,7 @@ func _build_view() -> void:
 	flash.color = Color(1, 1, 1, 0)
 	overlay_layer.add_child(flash)
 	Fx.link(self, Events.screen_flash, func(amount: float) -> void:
-		flash.color.a = clampf(amount, 0.0, 0.8)
+		flash.color.a = clampf(amount * float(Settings.value(&"flash_strength")), 0.0, 0.8)
 		var tween := flash.create_tween()
 		tween.set_ignore_time_scale(true)
 		tween.tween_property(flash, "color:a", 0.0, 0.25))

@@ -24,6 +24,8 @@ var _refreshers: Array[Callable] = []
 var _previews: Array[ReticleView] = []
 var _preview_time := 0.0
 var _lit_label: Label
+## Rebinding in progress: { "setting", "kind" ("key" / "pad"), "button" }.
+var _capture := {}
 var _aim_preview: Node2D
 var _aim_preview_arrow: AimArrow
 var _aim_preview_gun: Sprite2D
@@ -64,6 +66,9 @@ func is_open() -> bool:
 ## Start goes back.
 func _input(event: InputEvent) -> void:
 	if not is_open():
+		return
+	if not _capture.is_empty():
+		_capture_input(event)
 		return
 	# An open dropdown handles its own input (B closes just the dropdown).
 	var focus := _root.get_viewport().gui_get_focus_owner()
@@ -178,13 +183,15 @@ func _build() -> void:
 	_build_video()
 	_build_crosshair()
 	_build_aim()
+	_build_access()
+	_build_controls()
 
 	var footer := HBoxContainer.new()
 	footer.alignment = BoxContainer.ALIGNMENT_END
 	footer.add_theme_constant_override(&"separation", 4)
 	vbox.add_child(footer)
 	var reset := Wood.button("RESET TAB", func() -> void:
-		Settings.reset_section(["audio", "video", "crosshair", "aim"][_tabs.current_tab])
+		Settings.reset_section(["audio", "video", "crosshair", "aim", "access", "controls"][_tabs.current_tab])
 		_refresh_all(), 60)
 	footer.add_child(reset)
 	var back := Wood.button("BACK", close, 44)
@@ -445,7 +452,7 @@ func _highlight_focused_row() -> void:
 
 func _build_aim() -> void:
 	var scroll := ScrollContainer.new()
-	scroll.name = "Aim arrow"
+	scroll.name = "Aim"
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
 	_tabs.add_child(scroll)
@@ -555,3 +562,92 @@ func _fit() -> void:
 			(child as Control).size = _pix.size
 	for view in _previews:
 		view.scale = Vector2.ONE / s
+
+
+# --- Access tab --------------------------------------------------------------------
+
+func _build_access() -> void:
+	var grid := _page("Access")
+	_choice(grid, "Gore", &"gore", { "full": "Full", "reduced": "Reduced", "off": "Off" })
+	_slider(grid, "Screen flashes", &"flash_strength", 0.0, 1.0, 0.1, _percent)
+	_choice(grid, "Rarity colours", &"colorblind", { "off": "Normal", "on": "Colourblind" })
+	_toggle(grid, "Large HUD", &"large_hud")
+	_slider(grid, "Screen shake", &"shake_strength", 0.0, 1.5, 0.05, _percent)
+
+
+# --- Controls tab ------------------------------------------------------------------
+
+## [label, keyboard action, gamepad binding (or "")].
+const BINDINGS := [
+	["Move up", "move_up", ""], ["Move down", "move_down", ""],
+	["Move left", "move_left", ""], ["Move right", "move_right", ""],
+	["Roll", "roll", "roll"], ["Bomb", "bomb", "bomb"],
+	["Active item", "active_item", "active"], ["Reload", "reload", "reload"],
+	["Swap gun", "swap_gun", ""], ["Map", "map", ""],
+	["Build", "build", "build"], ["Ping", "ping", "ping"],
+]
+
+
+func _build_controls() -> void:
+	var grid := _page("Controls")
+	var head_a := _label("", 8, LABEL_COLOR)
+	grid.add_child(head_a)
+	var heads := HBoxContainer.new()
+	heads.add_theme_constant_override(&"separation", 4)
+	for text in ["KEYBOARD", "CONTROLLER"]:
+		var head := _label(text, 8, LABEL_COLOR)
+		head.custom_minimum_size.x = 56
+		heads.add_child(head)
+	grid.add_child(heads)
+	for entry in BINDINGS:
+		_row_label(grid, entry[0])
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override(&"separation", 4)
+		row.add_child(_bind_button("key_" + String(entry[1]), "key"))
+		if String(entry[2]) != "":
+			row.add_child(_bind_button("pad_" + String(entry[2]), "pad"))
+		else:
+			var fixed := _label("stick", 8, Color("695953")) if entry[1].begins_with("move") else _label("-", 8, Color("695953"))
+			fixed.custom_minimum_size.x = 56
+			row.add_child(fixed)
+		grid.add_child(row)
+	var note := _label("Click a binding, then press the new key or button. Esc / Start cancels.", 8, Color("8e7c73"))
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size.x = 116
+	grid.add_child(_label("", 8, LABEL_COLOR))
+	grid.add_child(note)
+
+
+func _bind_button(setting: String, kind: String) -> Button:
+	var button := Wood.button("", func() -> void: pass, 56)
+	button.pressed.connect(func() -> void:
+		_capture = { "setting": setting, "kind": kind, "button": button }
+		button.text = "PRESS..." if kind == "key" else "PRESS A BUTTON")
+	_refreshers.append(func() -> void:
+		button.text = Controls.binding_name(StringName(setting)))
+	return button
+
+
+func _capture_input(event: InputEvent) -> void:
+	var button: Button = _capture.button
+	var setting := StringName(_capture.setting)
+	if _capture.kind == "key" and event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode != KEY_ESCAPE:
+			Settings.set_value(setting, int(event.physical_keycode))
+			Sound.play(&"ui_click")
+		_end_capture()
+	elif _capture.kind == "pad" and event is InputEventJoypadButton and event.pressed:
+		if event.button_index != JOY_BUTTON_START:
+			Settings.set_value(setting, int(event.button_index))
+			Sound.play(&"ui_click")
+		_end_capture()
+	elif event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
+		_end_capture()
+	get_viewport().set_input_as_handled()
+	if is_instance_valid(button):
+		button.text = Controls.binding_name(setting)
+
+
+func _end_capture() -> void:
+	_capture = {}
+	_refresh_all()

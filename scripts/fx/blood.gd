@@ -40,7 +40,18 @@ static var _wet: Array = []
 
 ## A burst of droplets thrown mostly along `dir` (the hit's direction).
 ## Each droplet arcs, lands and leaves a small spatter on `floor_node`.
+## Gore setting: "full", "reduced" (half the blood, no chunks or bodies) or
+## "off" (dust instead of blood, no stains).
+static func level() -> String:
+	return String(Settings.value(&"gore"))
+
+
 static func spray(at: Vector2, dir: Vector2, count: int, floor_node: Node2D, spread := 0.9, speed := 1.0) -> void:
+	if level() == "off":
+		Fx.spark(at)
+		return
+	if level() == "reduced":
+		count = ceili(count * 0.5)
 	var base := dir.normalized() if dir.length_squared() > 0.001 else Vector2.from_angle(randf() * TAU)
 	for i in count:
 		var angle := base.angle() + randf_range(-spread, spread)
@@ -50,6 +61,9 @@ static func spray(at: Vector2, dir: Vector2, count: int, floor_node: Node2D, spr
 
 ## Death: a fountain of blood, chunks of meat and bone, and a pool.
 static func burst(at: Vector2, dir: Vector2, floor_node: Node2D, big := false) -> void:
+	if level() == "off":
+		Fx.puff(at + Vector2(0, -6), Color(0.45, 0.4, 0.4, 0.8))
+		return
 	Sound.play(&"squelch", at, 0.8 if big else 1.0)
 	if big or randf() < 0.4:
 		Sound.play(&"bone_crack", at)
@@ -61,6 +75,8 @@ static func burst(at: Vector2, dir: Vector2, floor_node: Node2D, big := false) -
 
 ## Chunks of flesh and bone that tumble, bounce, smear and stay.
 static func gore(at: Vector2, dir: Vector2, floor_node: Node2D, count: int) -> void:
+	if level() != "full":
+		return
 	var base := dir.normalized() if dir.length_squared() > 0.001 else Vector2.ZERO
 	for i in count:
 		var velocity := Vector2.from_angle(randf() * TAU) * randf_range(40.0, 120.0) + base * 70.0
@@ -68,6 +84,10 @@ static func gore(at: Vector2, dir: Vector2, floor_node: Node2D, count: int) -> v
 
 
 static func pool(at: Vector2, floor_node: Node2D, size := 1.0) -> void:
+	if level() == "off":
+		return
+	if level() == "reduced":
+		size *= 0.6
 	if floor_node == null or not is_instance_valid(floor_node):
 		return
 	var stain := _stain(POOLS.pick_random(), at + Vector2(0, -1), floor_node)
@@ -82,6 +102,8 @@ static func pool(at: Vector2, floor_node: Node2D, size := 1.0) -> void:
 
 ## One drop falling straight down (wounded monsters, dripping chunks).
 static func drip(at: Vector2, floor_node: Node2D) -> void:
+	if level() == "off":
+		return
 	_droplet(at, Vector2(randf_range(-6, 6), 0), 0.0, floor_node, true)
 
 
@@ -100,6 +122,8 @@ static func is_wet(at: Vector2) -> bool:
 
 
 static func footprint(at: Vector2, angle: float, strength: float, floor_node: Node2D) -> void:
+	if level() == "off":
+		return
 	if floor_node == null or not is_instance_valid(floor_node):
 		return
 	var print_node := _stain(FOOTPRINT, at, floor_node)
@@ -220,6 +244,8 @@ static func clear_cache() -> void:
 ## The dead stay where they fell: a darkened body lying on its side in its
 ## own blood (counts towards the stain cap, oldest go first).
 static func corpse(texture: Texture2D, at: Vector2, floor_node: Node2D, size := 1.0, flip := false) -> void:
+	if level() != "full":
+		return
 	if texture == null or floor_node == null or not is_instance_valid(floor_node):
 		return
 	var body := _stain(texture, at + Vector2(0, -2), floor_node)

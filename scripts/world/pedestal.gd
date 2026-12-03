@@ -97,13 +97,13 @@ func _refresh() -> void:
 	match content_type:
 		"item":
 			_icon.texture = ItemDB.icon(content_id)
-			color = ItemDB.QUALITY_COLORS[int(ItemDB.get_item(content_id).quality)]
+			color = ItemDB.quality_color(int(ItemDB.get_item(content_id).quality))
 		"gun":
 			_icon.texture = GunDB.icon(content_id)
-			color = ItemDB.QUALITY_COLORS[int(GunDB.get_gun(content_id).quality)]
+			color = ItemDB.quality_color(int(GunDB.get_gun(content_id).quality))
 		"trinket":
 			_icon.texture = TrinketDB.icon(content_id)
-			color = ItemDB.QUALITY_COLORS[int(TrinketDB.get_trinket(content_id).quality) + 1]
+			color = ItemDB.quality_color(int(TrinketDB.get_trinket(content_id).quality) + 1)
 		"pickup":
 			var def: Dictionary = Pickup.KINDS[String(content_id)]
 			var tex: Texture2D = load(def.tex)

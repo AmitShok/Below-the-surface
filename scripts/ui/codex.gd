@@ -214,7 +214,7 @@ func _draw_grid() -> void:
 		var known := Profile.is_found(id)
 		var unlocked := Profile.is_unlocked(id)
 		var quality := _quality(entry)
-		var frame: Color = ItemDB.QUALITY_COLORS[quality] if known else Color("3b3643")
+		var frame: Color = ItemDB.quality_color(quality) if known else Color("3b3643")
 		draw_rect(rect, Color(0.05, 0.06, 0.06, 0.85))
 		draw_rect(rect, frame * Color(1, 1, 1, 0.85), false)
 		var tex := _icon(entry)
@@ -306,7 +306,7 @@ func _draw_detail(font: Font) -> void:
 		_wrap(font, "Not found yet. Pick it up in a run to learn what it does.", x, y, width, Color("8e7c73"))
 		return
 	var def := _def(entry)
-	y += _wrap(font, String(def.name).to_upper(), x, y, width, ItemDB.QUALITY_COLORS[quality], true)
+	y += _wrap(font, String(def.name).to_upper(), x, y, width, ItemDB.quality_color(quality), true)
 	var kind := "TRINKET" if entry[0] == "trinket" else ("GUN" if entry[0] == "gun" else ("ACTIVE" if def.has("active") else ("CO-OP ITEM" if def.get("coop", false) else "ITEM")))
 	y += _wrap(font, "%s %s" % [ItemDB.QUALITY_NAMES[quality].to_upper(), kind], x, y, width, Wood.MUTED) + 3
 	y += _wrap(font, String(def.desc), x, y, width, Wood.TEXT) + 4

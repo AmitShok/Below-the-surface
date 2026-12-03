@@ -69,6 +69,9 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_fit)
 	_fit()
 	Net.lobby_changed.connect(_refresh_lobby)
+	Fx.link(self, Controls.device_changed, func(_pad: bool) -> void:
+		if _heroes_hint:
+			_heroes_hint.text = _hero_hint())
 	Fx.link(self, Net.connected, func() -> void: _online_status.text = "CONNECTED!")
 	Fx.link(self, Net.connection_failed, func(reason: String) -> void:
 		_online_status.text = reason.to_upper()
@@ -269,7 +272,7 @@ func _open_heroes(mode: Mode) -> void:
 		card.visible = mode == Mode.COUCH or i == 0
 		card.set_joined(i == 0, -1 if i == 0 else 99)
 	_heroes_header.text = "CHOOSE YOUR HERO" if mode == Mode.SOLO else "COUCH CO-OP"
-	_heroes_hint.text = "A/D BROWSE   ENTER READY   ESC BACK" if mode == Mode.SOLO else "GAMEPADS: PRESS A TO JOIN.  ALL READY = GO!"
+	_heroes_hint.text = _hero_hint()
 	_refresh_descent()
 	_update_perk()
 	_show_screen(_heroes_screen)
@@ -769,3 +772,10 @@ func _start_daily() -> void:
 	Run.start_daily()
 	Sound.play(&"ui_click")
 	SceneFader.change_scene("res://scenes/game.tscn", 0.6)
+
+
+## Hero-select help for the device in use.
+func _hero_hint() -> String:
+	if _mode != Mode.SOLO:
+		return "GAMEPADS: PRESS A TO JOIN.  ALL READY = GO!"
+	return "D-PAD BROWSE   A READY   B BACK" if Controls.using_pad else "A/D BROWSE   ENTER READY   ESC BACK"
