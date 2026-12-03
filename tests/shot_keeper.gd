@@ -165,6 +165,13 @@ func _ready() -> void:
 		for i in ids.size():
 			var parts := ids[i].split(":")
 			here.call(&"spawn_enemy", StringName(parts[0]), player.global_position + Vector2.from_angle(-PI * 0.9 + i * 0.6) * 55.0, parts[1] if parts.size() > 1 else "")
+	if args.has("corrupt"):
+		await _frames(5)
+		player.set(&"_iframes", 9999.0)
+		for e in get_tree().get_nodes_in_group(&"enemies"):
+			var mat := (e.get(&"_flash") as ShaderMaterial)
+			if mat:
+				mat.set_shader_parameter(&"corrupt", float(args.corrupt))
 	await _frames(int(args.get("wait", "90")))
 	if args.has("fire"):
 		Input.action_press(&"shoot")

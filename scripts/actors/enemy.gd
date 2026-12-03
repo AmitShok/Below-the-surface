@@ -8,7 +8,7 @@ extends CharacterBody2D
 
 signal died(enemy: Enemy)
 
-const HIT_FLASH := preload("res://shaders/hit_flash.gdshader")
+const HIT_FLASH := preload("res://shaders/monster.gdshader")
 const SHADOW := preload("res://assets/ninja/characters/shadow.png")
 const ACTIVATE_DELAY := 0.7
 ## Elite variants: tougher, aura-tinted, and they drop extra loot.
@@ -100,6 +100,7 @@ func _ready() -> void:
 	_body.add_child(_sprite)
 	_sprite.offset = Vector2(0, -8 - (4 if flying else 0))
 	_flash.shader = HIT_FLASH
+	_flash.set_shader_parameter(&"corrupt", float(FloorThemes.get_theme(floor_number).get("corrupt", 0.0)))
 	_sprite.material = _flash
 	_body.scale = Vector2.ONE * _base_scale()
 	var sheet: Texture2D = load(def.sheet)

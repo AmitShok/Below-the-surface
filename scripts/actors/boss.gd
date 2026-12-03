@@ -7,7 +7,7 @@ extends CharacterBody2D
 
 signal died(boss: Boss)
 
-const HIT_FLASH := preload("res://shaders/hit_flash.gdshader")
+const HIT_FLASH := preload("res://shaders/monster.gdshader")
 const B := "res://assets/ninja/bosses/"
 const A := "res://assets/art/bosses/"
 const SHADOW := preload("res://assets/ninja/characters/shadow.png")
@@ -90,6 +90,7 @@ func _ready() -> void:
 	var size: Vector2i = look.idle[1]
 	_sprite.offset = Vector2(0, -size.y * 0.5 + int(look.foot))
 	_flash.shader = HIT_FLASH
+	_flash.set_shader_parameter(&"corrupt", float(FloorThemes.get_theme(floor_number).get("corrupt", 0.0)))
 	_sprite.material = _flash
 	_body.add_child(_sprite)
 	# A dim, menacing light of its own so it reads in the dark deep floors.
