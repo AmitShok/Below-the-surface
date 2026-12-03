@@ -701,22 +701,36 @@ func on_explosion(world: Vector2, radius: float) -> void:
 				other.seen = true
 
 
-## Host: re-roll every item/gun on a stand in this room.
+## Host: re-roll every item, gun and trinket on a stand in this room (the
+## Six-Sided Die). Items roll from this room's own pool - a shop stays a
+## shop, a boss room keeps boss-quality loot - and shop prices follow.
 func reroll_items(_player: Node2D) -> void:
 	if not Net.is_authority():
 		return
+	var pool := "treasure"
+	if room_type in ["shop", "boss", "secret"]:
+		pool = room_type
 	for node in get_children():
 		var pedestal := node as Pedestal
 		if pedestal == null or pedestal.content_id.is_empty():
 			continue
-		Fx.poof(pedestal.global_position + Vector2(0, -20))
 		var id: StringName
-		if pedestal.content_type == "item":
-			id = game.call(&"roll_item", "treasure", _rng)
-		elif pedestal.content_type == "gun":
-			id = game.call(&"roll_gun", _rng)
-		else:
-			continue
+		match pedestal.content_type:
+			"item":
+				id = game.call(&"roll_item", pool, _rng)
+				if pedestal.price > 0:
+					pedestal.price = ItemDB.price(id)
+			"gun":
+				id = game.call(&"roll_gun", _rng)
+				if pedestal.price > 0:
+					pedestal.price = GunDB.price(id)
+			"trinket":
+				id = game.call(&"roll_trinket", _rng)
+				if pedestal.price > 0:
+					pedestal.price = [6, 9, 12][int(TrinketDB.get_trinket(id).quality)]
+			_:
+				continue
+		Fx.poof(pedestal.global_position + Vector2(0, -20))
 		pedestal.set_content(pedestal.content_type, id)
 		Net.broadcast(&"net_pedestal_set", [cell, String(pedestal.name), pedestal.content_type, id, pedestal.price])
 

@@ -139,6 +139,8 @@ const ITEMS := {
 		"desc": "A spinning slash that reaps the close", "mods": [], "active": { "effect": "sickle", "charge": 2 } },
 	&"bone_die": { "name": "Bone Die", "quality": 3, "pools": ["treasure", "secret"], "icon": I + "Object/Dice 6.png",
 		"desc": "Reroll every item you carry", "mods": [], "active": { "effect": "bone_die", "charge": 6 } },
+	&"gunsmith_die": { "name": "Gunsmith's Die", "quality": 2, "pools": ["treasure", "shop", "secret"], "icon": I + "Object/Dice 8.png",
+		"desc": "Reroll the gun in your hands", "mods": [], "active": { "effect": "gun_die", "charge": 3 } },
 	&"blood_rite": { "name": "Blood Rite", "quality": 3, "pools": ["secret", "boss"], "icon": I + "Scroll/ScrollEmpty.png",
 		"desc": "Bleed half a heart to hurt every monster here", "mods": [], "active": { "effect": "blood_rite", "charge": 2 } },
 	# --- Co-op only (never rolled in a solo run) ---------------------------------

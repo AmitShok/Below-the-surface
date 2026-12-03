@@ -38,6 +38,9 @@ static func use(effect: String, player: Node2D) -> void:
 			Events.screen_shake.emit(0.3)
 		"bone_die":
 			_reroll_own_items(player)
+		"gun_die":
+			if not _reroll_held_gun(player):
+				return
 		"blood_rite":
 			var state: PlayerState = player.get(&"state")
 			if state.hp > 1:
@@ -106,6 +109,34 @@ static func apply_world(effect: String, room: Node2D, origin: Vector2) -> void:
 				if (room == null or node.get(&"room") == room) and node.has_method(&"apply_remote_damage"):
 					node.call(&"apply_remote_damage", 20.0 + 9.0 * Run.floor_number, Vector2.ZERO)
 					Blood.spray((node as Node2D).global_position + Vector2(0, -8), Vector2.ZERO, 5, room, PI)
+
+
+## Gunsmith's Die: the gun in your hands becomes a random gun you don't
+## already carry, with a full magazine and reserve. Your starter can't be
+## rerolled (it's your infinite-ammo fallback): the charge is given back.
+static func _reroll_held_gun(player: Node2D) -> bool:
+	var state: PlayerState = player.get(&"state")
+	if state.gun_index == 0 or state.guns.size() <= state.gun_index:
+		state.active_charge = int(ItemDB.get_item(state.active).active.charge)
+		state.changed.emit()
+		Sound.play(&"empty_click", player.global_position)
+		Events.toast.emit("SWAP OFF YOUR STARTER GUN FIRST")
+		return false
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var exclude: Array = Run.locked.duplicate()
+	for gun in state.guns:
+		exclude.append(gun.id)
+	var id := GunDB.roll(rng, Run.floor_number, state.stat(Stats.Stat.LUCK), exclude, state.stat(Stats.Stat.RARITY))
+	if id.is_empty():
+		return true
+	var def := GunDB.get_gun(id)
+	state.guns[state.gun_index] = { "id": id, "ammo": int(def.ammo), "mag": int(def.mag) }
+	state.refresh_after_reroll()
+	Profile.discover(id)
+	Sound.play(&"synergy", player.global_position)
+	Fx.poof(player.global_position + Vector2(0, -10))
+	return true
 
 
 ## Bone Die: every passive item you carry becomes a random one of the same
