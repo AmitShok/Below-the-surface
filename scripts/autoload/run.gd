@@ -167,6 +167,8 @@ func save_summary() -> String:
 
 func end_run(result: String) -> void:
 	outcome = result
+	if result != "victory":
+		Profile.add("deaths")
 	if result == "victory":
 		Profile.add("wins")
 		# Winning at a Descent level unlocks the next one.

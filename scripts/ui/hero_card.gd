@@ -109,7 +109,11 @@ func _ready() -> void:
 	_gun_name.clip_text = true
 	_gun_name.size = Vector2(SIZE.x - 32, 10)
 	add_child(_gun_name)
+	# Locked heroes: the challenge that frees them, where the stats go.
 	_perk.visible = false
+	_perk.position = Vector2(4, 88)
+	_perk.size = Vector2(SIZE.x - 8, 30)
+	_perk.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_perk)
 	_status.position = Vector2(0, 137)
 	_status.size = Vector2(SIZE.x, 10)
@@ -141,6 +145,9 @@ func browse(step: int) -> void:
 
 func set_ready(value: bool) -> void:
 	if not joined or value == is_ready:
+		return
+	if value and is_locked():
+		Sound.play(&"empty_click")
 		return
 	is_ready = value
 	Sound.play(&"ui_click" if value else &"ui_back")
@@ -195,6 +202,22 @@ func _refresh() -> void:
 		_status.text = ("PRESS ENTER" if device == -1 else "PRESS A") if device != -2 else ""
 		_status.add_theme_color_override(&"font_color", Wood.MUTED)
 	_frame.modulate = Wood.GOLD * Color(1.3, 1.3, 1.3) if is_ready else (Color(def.color, 1.0) if joined else Color(0.5, 0.45, 0.45))
+	# A hero still locked behind a challenge: a silhouette and the challenge.
+	var locked := joined and is_locked()
+	_hero.modulate = Color(0.04, 0.03, 0.05) if locked else Color.WHITE
+	_stats.visible = joined and not locked
+	_gun_icon.visible = joined and not locked
+	_gun_name.visible = joined and not locked
+	_perk.visible = locked
+	if locked:
+		var challenge := ChallengeDB.for_id(hero_id())
+		_name.text = "???"
+		_name.add_theme_color_override(&"font_color", Wood.MUTED)
+		_title.text = "LOCKED"
+		_perk.text = String(challenge.get("desc", ""))
+		_status.text = "SEE THE CODEX"
+		_status.add_theme_color_override(&"font_color", Color("e0394c"))
+		_frame.modulate = Color(0.45, 0.4, 0.4)
 	_stats.queue_redraw()
 
 
@@ -264,3 +287,7 @@ static func _pips_luck(def: Dictionary) -> int:
 	return clampi(1 + roundi(Stats.compute(Stats.Stat.LUCK, def.mods) * 2.0), 1, 5)
 
 
+
+
+func is_locked() -> bool:
+	return not Profile.is_unlocked(hero_id())

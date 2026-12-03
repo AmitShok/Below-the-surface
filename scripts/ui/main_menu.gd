@@ -276,7 +276,7 @@ func _open_heroes(mode: Mode) -> void:
 
 
 func _update_perk() -> void:
-	_perk_line.text = String(CharacterDB.get_character(_cards[0].hero_id()).perk).to_upper() if _mode == Mode.SOLO else ""
+	_perk_line.text = ("???" if _cards[0].is_locked() else String(CharacterDB.get_character(_cards[0].hero_id()).perk).to_upper()) if _mode == Mode.SOLO else ""
 
 
 func _check_all_ready() -> void:
@@ -686,7 +686,8 @@ class Diorama extends Node2D:
 		queue_redraw()
 
 	func _spawn_runner() -> void:
-		var id: StringName = CharacterDB.ORDER[randi() % CharacterDB.ORDER.size()]
+		var unlocked := CharacterDB.ORDER.filter(func(h: StringName) -> bool: return Profile.is_unlocked(h))
+		var id: StringName = unlocked[randi() % unlocked.size()]
 		var sheet: Texture2D = load(CharacterDB.get_character(id).sheet)
 		_runner_dir = 1.0 if randf() < 0.5 else -1.0
 		_runner_frames = []

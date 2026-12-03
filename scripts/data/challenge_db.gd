@@ -21,6 +21,8 @@ const CHALLENGES := [
 	{ "id": "elite_hunter", "name": "Elite Hunter", "desc": "Kill 15 elite monsters", "counter": "elites", "goal": 15, "unlocks": [&"reapers_sickle"] },
 	{ "id": "blood_price", "name": "Blood Price", "desc": "Bleed on a sacrifice altar 10 times", "counter": "sacrifices", "goal": 10, "unlocks": [&"blood_rite"] },
 	{ "id": "abyss_walker", "name": "Abyss Walker", "desc": "Reach The Abyss (floor 7)", "counter": "deepest", "goal": 7, "unlocks": [&"bone_die"] },
+	{ "id": "master_class", "name": "Master Class", "desc": "Clear 25 fights without a scratch", "counter": "flawless", "goal": 25, "unlocks": [&"master"] },
+	{ "id": "restless", "name": "Restless", "desc": "Die 10 times", "counter": "deaths", "goal": 10, "unlocks": [&"skeleton"] },
 ]
 
 

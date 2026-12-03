@@ -114,6 +114,9 @@ static func name_of(id: StringName) -> String:
 		return GunDB.GUNS[id].name
 	if TrinketDB.TRINKETS.has(id):
 		return TrinketDB.TRINKETS[id].name
+	if CharacterDB.CHARACTERS.has(id):
+		var hero: Dictionary = CharacterDB.CHARACTERS[id]
+		return "%s %s" % [hero.name, hero.title]
 	return String(id)
 
 

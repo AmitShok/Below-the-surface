@@ -9,7 +9,7 @@ const F := Stats.Mode.FLAT
 const P := Stats.Mode.PCT
 const S := Stats.Stat
 
-const ORDER: Array[StringName] = [&"ninja", &"samurai", &"hunter", &"sorcerer"]
+const ORDER: Array[StringName] = [&"ninja", &"samurai", &"hunter", &"sorcerer", &"master", &"skeleton"]
 
 const CHARACTERS := {
 	&"ninja": { "name": "Kaze", "title": "the Ninja", "sheet": C + "NinjaBlue.png", "face": C + "NinjaBlue_face.png",
@@ -28,6 +28,15 @@ const CHARACTERS := {
 		"hearts": 2, "armor": 2, "gun": &"spark_wand", "bombs": 1, "keys": 0, "coins": 0,
 		"mods": [[S.FIRE_RATE, P, 0.1], [S.HOMING, F, 0.3]],
 		"perk": "Fragile, but every spark seeks", "color": Color("ffad5d") },
+	# Unlockable (see ChallengeDB).
+	&"master": { "name": "Gen", "title": "the Master", "sheet": C + "Master.png", "face": C + "Master_face.png",
+		"hearts": 3, "armor": 1, "gun": &"kunai_pistol", "bombs": 1, "keys": 0, "coins": 0,
+		"mods": [[S.CRIT_CHANCE, F, 0.12], [S.KNOCKBACK, P, 0.5], [S.ROLL_COOLDOWN, P, -0.15]],
+		"perk": "Every strike finds a weak point", "color": Color("e3d6c0") },
+	&"skeleton": { "name": "Osso", "title": "the Restless", "sheet": C + "Skeleton.png", "face": C + "Skeleton_face.png",
+		"hearts": 1, "armor": 3, "gun": &"six_shooter", "bombs": 2, "keys": 0, "coins": 0,
+		"mods": [[S.DAMAGE, P, 0.25], [S.MOVE_SPEED, P, 0.05]],
+		"perk": "Bone armor, very little flesh", "color": Color("abc2bc") },
 }
 
 

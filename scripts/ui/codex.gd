@@ -233,8 +233,7 @@ func _draw_challenges(font: Font) -> void:
 		for id in challenge.unlocks:
 			var tex := _icon([_type_of(id), id])
 			if tex:
-				var scale := 0.7
-				draw_texture_rect(tex, Rect2(Vector2(x, rect.position.y - 0.5), tex.get_size() * scale), false, Color.WHITE if complete else Color(0.15, 0.13, 0.15))
+				draw_texture_rect(tex, Rect2(Vector2(x, rect.position.y - 0.5), Vector2(11, 11)), false, Color.WHITE if complete else Color(0.15, 0.13, 0.15))
 				x += 14.0
 
 func _draw_detail(font: Font) -> void:
@@ -259,7 +258,7 @@ func _draw_detail(font: Font) -> void:
 		for id in challenge.unlocks:
 			var tex := _icon([_type_of(id), id])
 			if tex:
-				draw_texture(tex, Vector2(x, y), Color.WHITE if complete else Color(0.2, 0.18, 0.2))
+				draw_texture_rect(tex, Rect2(Vector2(x, y), Vector2(16, 16)), false, Color.WHITE if complete else Color(0.2, 0.18, 0.2))
 			_wrap(font, Profile.name_of(id) if complete else "???", x + 20, y + 11, width - 20, Wood.TEXT)
 			y += 20
 		return
@@ -343,6 +342,8 @@ func _icon(entry: Array) -> Texture2D:
 			return GunDB.icon(entry[1])
 		"trinket":
 			return TrinketDB.icon(entry[1])
+		"hero":
+			return load(CharacterDB.get_character(entry[1]).face)
 	return null
 
 func _def(entry: Array) -> Dictionary:
@@ -354,6 +355,8 @@ func _def(entry: Array) -> Dictionary:
 	return TrinketDB.get_trinket(entry[1])
 
 static func _type_of(id: StringName) -> String:
+	if CharacterDB.CHARACTERS.has(id):
+		return "hero"
 	if ItemDB.ITEMS.has(id):
 		return "item"
 	if GunDB.GUNS.has(id):

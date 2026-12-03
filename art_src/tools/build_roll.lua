@@ -16,6 +16,8 @@ local HEROES = {
   samurai = { H = "f2ad7d", L = "ffcba9", h = "d14b34", B = "e0394c", b = "8f3e56", A = "e3f1f5", s = "ffcba9" },
   hunter = { H = "d14b34", L = "ef914f", h = "8f3e56", B = "ef914f", b = "c8966b", A = "548789", s = "fce2ca" },
   sorcerer = { H = "5f7160", L = "9ba7aa", h = "4e484a", B = "e46d3a", b = "cf736d", A = "ef914f", s = "f2ad7d" },
+  master = { H = "f2eaf1", L = "ffffff", h = "abc2bc", B = "d14b34", b = "8f3e56", A = "f1c471", s = "ef914f" },
+  skeleton = { H = "f2eaf1", L = "ffffff", h = "abc2bc", B = "abc2bc", b = "8d977f", A = "8d977f", s = "f2eaf1" },
 }
 
 local OUTLINE = "141b1b"
