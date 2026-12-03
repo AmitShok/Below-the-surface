@@ -138,8 +138,8 @@ func _ready() -> void:
 		player.get(&"state").call(&"set_trinket", StringName(args.trinket))
 	var target := FloorMap.START
 	match scenario:
-		"combat", "boss", "shop", "treasure", "split":
-			var want: String = { "combat": "normal", "boss": "boss", "shop": "shop", "treasure": "treasure", "split": "normal" }[scenario]
+		"combat", "boss", "shop", "treasure", "split", "room":
+			var want: String = { "combat": "normal", "boss": "boss", "shop": "shop", "treasure": "treasure", "split": "normal", "room": args.get("kind", "curse") }[scenario]
 			for cell in map.rooms:
 				if map.rooms[cell].type == want:
 					target = cell
@@ -169,6 +169,12 @@ func _ready() -> void:
 	if args.has("fire"):
 		Input.action_press(&"shoot")
 		await _frames(int(args.get("fire", "20")))
+	if args.has("offer"):
+		# Stand on the sacrifice altar for a while.
+		for child in (game.call(&"room_node", player.get(&"cell")) as Node).get_children():
+			if child is Altar:
+				player.call(&"place_at", child.global_position + Vector2(0, -2))
+		await _frames(int(args.offer))
 	if args.has("litter"):
 		# Leave things behind in the start room, then look at the map.
 		var start_room: Node2D = game.get(&"_rooms")[FloorMap.START]

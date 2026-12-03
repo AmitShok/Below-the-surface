@@ -281,11 +281,14 @@ func _track_room(player: Player) -> void:
 	if dir < 0:
 		player.cell = now
 		return
-	_enter_room(player, now, Geo.opposite(dir))
+	# Curse room doors bite whoever walks through them (fliers excepted).
+	var door := map.door_between(player.cell, dir)
+	var bite := door != null and door.kind == "curse" and not player.is_flying()
+	_enter_room(player, now, Geo.opposite(dir), bite)
 
 
 ## Moves a local player through the door into `cell` (entering via `side`).
-func _enter_room(player: Player, cell: Vector2i, side: int) -> void:
+func _enter_room(player: Player, cell: Vector2i, side: int, bite := false) -> void:
 	_transitioning[player] = true
 	player.cell = cell
 	player.controllable = false
@@ -298,6 +301,9 @@ func _enter_room(player: Player, cell: Vector2i, side: int) -> void:
 		_transitioning.erase(player)
 		var room: Room = _rooms[cell]
 		room.mark_visited()
+		if bite:
+			player.hurt(1, target + Vector2(0, -12))
+			Events.toast.emit("THE DOOR BITES")
 		Net.request(&"rq_enter", [cell, player.state.index])
 		Events.room_entered.emit(player, room))
 
@@ -778,3 +784,21 @@ func join_fight(player: Player, cell: Vector2i, side: int) -> void:
 		return
 	_enter_room(player, cell, side)
 	Events.toast.emit("JOINING THE FIGHT!")
+
+
+func rq_sacrifice(_peer: int, cell: Vector2i) -> void:
+	var room := room_node(cell)
+	if room:
+		for child in room.get_children():
+			if child is Altar:
+				room.sacrifice_reward(child.global_position)
+				return
+
+
+func rq_gamble(_peer: int, cell: Vector2i) -> void:
+	var room := room_node(cell)
+	if room:
+		for child in room.get_children():
+			if child is SlotMachine:
+				room.gamble_reward(child.global_position + Vector2(0, 14))
+				return

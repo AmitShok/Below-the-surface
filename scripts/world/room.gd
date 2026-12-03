@@ -63,6 +63,12 @@ func _ready() -> void:
 			_build_shop()
 		"secret":
 			_build_secret()
+		"challenge":
+			_build_label("PROVE YOURSELF", Color(0.9, 0.75, 0.5, 0.5))
+		"curse":
+			_build_curse()
+		"sacrifice":
+			_build_sacrifice()
 	if float(theme.fog) > 0.0:
 		_build_fog()
 	_build_dread()
@@ -307,6 +313,12 @@ func _build_shop() -> void:
 		_add_pedestal("trinket", trinket, Vector2(xs[4], y), [6, 9, 12][int(TrinketDB.get_trinket(trinket).quality)])
 	else:
 		_add_pedestal("pickup", StringName(goods[2][0]), Vector2(xs[4], y), int(goods[2][1]))
+	# A slot machine in the corner, for the desperate.
+	var machine := SlotMachine.new()
+	machine.name = _build_name("slots")
+	machine.room = self
+	machine.position = Vector2(48, 64)
+	add_child(machine)
 
 
 ## Names of things built with the room are the same on every machine.
@@ -366,6 +378,10 @@ func player_entered(_player: Node2D) -> void:
 		_start_fight()
 	elif room_type == "boss":
 		_start_boss()
+	elif room_type == "challenge":
+		_challenge_wave = 1
+		Events.callout.emit("WAVE 1 / 3", Color("ffcb8d"))
+		_start_fight()
 
 
 func mark_visited() -> void:
@@ -376,7 +392,12 @@ func mark_visited() -> void:
 func _start_fight() -> void:
 	_begin_combat()
 	Net.broadcast(&"net_room_fight", [cell])
-	var budget := 3 + mini(floor_number, 5) * 2 + _rng.randi_range(0, 2) + mini(info.distance, 4) / 2
+	_spawn_wave(0)
+
+
+## Fills the room with a budget of monsters (some of them elites).
+func _spawn_wave(bonus: int) -> void:
+	var budget := bonus + 3 + mini(floor_number, 5) * 2 + _rng.randi_range(0, 2) + mini(info.distance, 4) / 2
 	# Co-op: a few more enemies per extra player.
 	budget += (Run.players.size() - 1) * (2 + floor_number)
 	var pool := EnemyDB.pool(floor_number)
@@ -517,10 +538,18 @@ func _check_clear() -> void:
 			_enemies.remove_at(i)
 	if not _enemies.is_empty():
 		return
+	# Challenge rooms: three waves before the doors open.
+	if room_type == "challenge" and _challenge_wave < 3:
+		if not _wave_pending:
+			_wave_pending = true
+			_next_wave()
+		return
 	finish_clear()
 	Net.broadcast(&"net_room_cleared", [cell])
 	if room_type == "normal":
 		_room_reward()
+	if room_type == "challenge":
+		_challenge_reward()
 
 
 ## Doors open, bullets vanish, actives charge (every machine).
@@ -748,3 +777,127 @@ func _build_dread() -> void:
 		label.position = Vector2(rng.randf_range(60, Geo.ROOM_W - 260), rng.randf_range(40, Geo.ROOM_H - 60))
 		label.z_index = -17
 		add_child(label)
+
+
+# --- Special rooms ---------------------------------------------------------------------
+
+var _challenge_wave := 0
+var _wave_pending := false
+var _sacrifices := 0
+
+
+func _build_label(text: String, color: Color) -> void:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override(&"font_size", 16)
+	label.add_theme_color_override(&"font_color", color)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.size = Vector2(Geo.ROOM_W, 20)
+	label.position = Vector2(0, 40)
+	label.z_index = -15
+	add_child(label)
+
+
+## Curse room: something strong, paid for at the door (see Game._enter_room).
+func _build_curse() -> void:
+	_build_label("IT WILL COST YOU", Color(0.55, 0.05, 0.08, 0.7))
+	var center := Geo.ROOM_SIZE * 0.5 + Vector2(0, 8)
+	if _rng.randf() < 0.6:
+		_add_pedestal("item", game.call(&"roll_item", "secret", _rng), center)
+	else:
+		spawn_chest_local(_build_name("chest"), true, center)
+		for i in 3:
+			_make_pickup("coin5" if i == 1 else "coin", center + Vector2(-26 + i * 26, 36), _build_name("coin"), false)
+	for i in 5:
+		Blood.pool(global_position + center + Vector2(_rng.randf_range(-90, 90), _rng.randf_range(-50, 50)), self, _rng.randf_range(0.8, 1.6))
+
+
+func _build_sacrifice() -> void:
+	_build_label("GIVE", Color(0.55, 0.05, 0.08, 0.7))
+	var altar := Altar.new()
+	altar.name = _build_name("altar")
+	altar.room = self
+	altar.position = Geo.ROOM_SIZE * 0.5 + Vector2(0, 10)
+	add_child(altar)
+
+
+## Host: the next challenge wave arrives (bigger each time).
+func _next_wave() -> void:
+	await get_tree().create_timer(0.9, false).timeout
+	if not is_inside_tree():
+		return
+	_challenge_wave += 1
+	_wave_pending = false
+	Events.callout.emit("WAVE %d / 3" % _challenge_wave, Color("ffcb8d"))
+	Sound.play(&"boss_alert")
+	_spawn_wave(_challenge_wave * 2)
+
+
+## Host: survived all three waves.
+func _challenge_reward() -> void:
+	var center := global_position + Geo.ROOM_SIZE * 0.5
+	spawn_reward_pedestal("item", center + Vector2(-24, 0))
+	_spawn_chest(false, center + Vector2(28, 8))
+	Events.callout.emit("CHALLENGE COMPLETE!", Color("ffe18d"))
+
+
+func _spawn_chest(locked: bool, at: Vector2) -> void:
+	var node_name: String = game.call(&"net_name", "chest")
+	spawn_chest_local(node_name, locked, to_local(at))
+	Net.broadcast(&"net_spawn_chest", [cell, node_name, locked, to_local(at)])
+
+
+## Host: someone bled on the altar. The more blood, the better the gifts.
+func sacrifice_reward(at: Vector2) -> void:
+	_sacrifices += 1
+	var roll := randf()
+	var spot := at + Vector2(randf_range(-24, 24), 22)
+	match mini(_sacrifices, 4):
+		1:
+			if roll < 0.55:
+				drop_pickup("coin", spot)
+				drop_pickup("coin", spot)
+		2:
+			if roll < 0.5:
+				_spawn_chest(false, spot)
+			elif roll < 0.75:
+				drop_pickup("coin5", spot)
+		3:
+			if roll < 0.35:
+				spawn_reward_pedestal("item", spot)
+			elif roll < 0.65:
+				_spawn_chest(true, spot)
+		_:
+			if roll < 0.25:
+				spawn_reward_pedestal("item", spot)
+			elif roll < 0.45:
+				_spawn_chest(true, spot)
+			elif roll < 0.6:
+				drop_pickup("heart", spot)
+			elif roll < 0.7:
+				spawn_reward_pedestal("trinket", spot)
+
+
+## Host: a coin went into the slot machine.
+func gamble_reward(at: Vector2) -> void:
+	var roll := randf()
+	if roll < 0.55:
+		Sound.play(&"empty_click", at)
+		return
+	Sound.play(&"coin", at)
+	if roll < 0.72:
+		drop_pickup("coin", at)
+		drop_pickup("coin", at)
+	elif roll < 0.8:
+		drop_pickup("bomb", at)
+	elif roll < 0.87:
+		drop_pickup("key", at)
+	elif roll < 0.92:
+		drop_pickup("heart_half", at)
+	elif roll < 0.97:
+		# Jackpot!
+		for i in 5:
+			drop_pickup("coin5" if i == 0 else "coin", at)
+		Events.callout.emit("JACKPOT!", Color("ffe18d"))
+	else:
+		spawn_reward_pedestal("trinket", at)

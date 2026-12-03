@@ -14,6 +14,9 @@ const ICONS := {
 	"shop": preload("res://assets/art/icons/shop.png"),
 	"boss": preload("res://assets/art/icons/boss.png"),
 	"secret": preload("res://assets/art/icons/secret.png"),
+	"challenge": preload("res://assets/art/icons/challenge.png"),
+	"curse": preload("res://assets/art/icons/curse.png"),
+	"sacrifice": preload("res://assets/art/icons/sacrifice.png"),
 }
 ## Things left behind, most important first (5x5 markers).
 const LEFTOVER_ORDER := ["item", "gun", "trinket", "locked", "chest", "key", "heart", "armor", "bomb", "coin", "ammo"]

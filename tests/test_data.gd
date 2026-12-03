@@ -146,7 +146,8 @@ func _connected(rows: Array[String]) -> bool:
 
 
 func _test_floors() -> void:
-	for floor_number in range(1, 5):
+	var special_count := {}
+	for floor_number in range(1, FloorThemes.FLOOR_COUNT + 1):
 		var sizes := []
 		for seed_value in 200:
 			var map := FloorMap.generate(seed_value * 7919 + floor_number, floor_number)
@@ -160,12 +161,18 @@ func _test_floors() -> void:
 			_check(types.get("shop", 0) == 1, tag + ": shop")
 			_check(types.get("secret", 0) == 1, tag + ": secret")
 			_check(types.get("normal", 0) >= 3, tag + ": combat rooms")
+			for kind in ["challenge", "curse", "sacrifice"]:
+				_check(types.get(kind, 0) <= 1, tag + ": at most one " + kind)
+				special_count[kind] = special_count.get(kind, 0) + types.get(kind, 0)
 			_check(_reachable(map, map.boss_cell), tag + ": boss reachable")
 			var again := FloorMap.generate(seed_value * 7919 + floor_number, floor_number)
 			_check(again.rooms.keys() == map.rooms.keys() and again.boss_cell == map.boss_cell, tag + " deterministic")
 			sizes.append(map.rooms.size())
 		sizes.sort()
 		print("floor %d: rooms %d..%d" % [floor_number, sizes[0], sizes[-1]])
+	print("special rooms over 1400 floors: ", special_count)
+	for kind in ["challenge", "curse", "sacrifice"]:
+		_check(special_count.get(kind, 0) > 100, "%s rooms appear" % kind)
 
 
 func _reachable(map: FloorMap, goal: Vector2i) -> bool:

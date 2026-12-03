@@ -88,6 +88,9 @@ func _try_unlock(player: Node2D) -> void:
 func _art_kind() -> String:
 	if info.kind in ["treasure", "shop", "boss"]:
 		return info.kind
+	# A curse room hides behind a skull door, stained red.
+	if info.kind == "curse":
+		return "boss"
 	return "normal"
 
 
@@ -117,6 +120,8 @@ func _refresh() -> void:
 	_shown = state
 	_sprite.texture = load(D + "door_" + state + ".png")
 	_sprite.modulate = Color(1, 1, 1, 0.55) if state == "secret_hidden" else Color.WHITE
+	if info.kind == "curse":
+		_sprite.modulate = Color(1.0, 0.45, 0.45)
 	if was_open != open and is_inside_tree() and _shown != "":
 		# Slam / swing juice.
 		_sprite.scale = Vector2(1.0, 0.7) if not open else Vector2(1.0, 1.15)
@@ -132,7 +137,7 @@ func world_center() -> Vector2:
 ## neighbouring room's doorway (secret rooms only once blown open).
 func _update_icon(delta: float) -> void:
 	var kind := ""
-	if info.kind in ["treasure", "shop", "boss"]:
+	if info.kind in ["treasure", "shop", "boss", "challenge", "curse", "sacrifice"]:
 		kind = info.kind
 	elif info.kind == "secret" and not info.hidden:
 		kind = "secret"

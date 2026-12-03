@@ -34,7 +34,7 @@ class RoomInfo:
 class DoorInfo:
 	var a: Vector2i
 	var b: Vector2i
-	## normal, treasure, shop, boss, secret
+	## normal, treasure, shop, boss, secret, challenge, curse, sacrifice
 	var kind := "normal"
 	## Needs a key (shops; treasure rooms below floor 1).
 	var key_locked := false
@@ -126,6 +126,16 @@ func _try_build(rng: RandomNumberGenerator, target: int) -> bool:
 	_shuffle(others, rng)
 	rooms[others[0]].type = "treasure"
 	rooms[others[1]].type = "shop"
+	# Spare dead ends may become special rooms (each kind at most once).
+	var specials := ["challenge", "curse", "sacrifice"]
+	_shuffle(specials, rng)
+	var slot := 2
+	for kind in specials:
+		if slot >= others.size():
+			break
+		if rng.randf() < 0.7:
+			rooms[others[slot]].type = kind
+			slot += 1
 
 	# Secret room: the empty cell touching the most rooms (never the boss).
 	var best := Vector2i(-1, -1)
@@ -179,6 +189,12 @@ func _try_build(rng: RandomNumberGenerator, target: int) -> bool:
 			elif "treasure" in types:
 				door.kind = "treasure"
 				door.key_locked = floor_number > 1
+			elif "curse" in types:
+				door.kind = "curse"
+			elif "challenge" in types:
+				door.kind = "challenge"
+			elif "sacrifice" in types:
+				door.kind = "sacrifice"
 			door.id = _key(cell, dir)
 			doors[door.id] = door
 
@@ -193,7 +209,7 @@ func _try_build(rng: RandomNumberGenerator, target: int) -> bool:
 		elif info.type == "boss":
 			source = RoomLayouts.BOSS[room_rng.randi() % RoomLayouts.BOSS.size()]
 		info.layout = RoomLayouts.build(source, room_rng.randf() < 0.5, room_rng.randf() < 0.5)
-		info.cleared = info.type != "normal" and info.type != "boss"
+		info.cleared = not (info.type in ["normal", "boss", "challenge"])
 	rooms[START].visited = true
 	reveal_around(START)
 	return true
