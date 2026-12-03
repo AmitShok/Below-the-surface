@@ -44,6 +44,8 @@ enum Stat {
 	SHOP_DISCOUNT, ## fraction off shop prices
 	CHEST_LUCK,    ## extra loot from chests
 	MAGNET,        ## pickup magnet range multiplier (base 1)
+	REVIVE_SPEED,  ## how fast you revive downed partners (base 1)
+	REVIVE_HP,     ## extra half-hearts a revived partner gets back
 }
 
 enum Mode { FLAT, PCT }
@@ -64,6 +66,7 @@ const BASE := {
 	Stat.ENEMY_SHOT_SPEED: 1.0,
 	Stat.EXPLOSION_SIZE: 1.0,
 	Stat.MAGNET: 1.0,
+	Stat.REVIVE_SPEED: 1.0,
 }
 
 ## Multipliers that must never collapse to zero (or go negative).
@@ -130,6 +133,8 @@ const LABELS := {
 	Stat.SHOP_DISCOUNT: "Discount",
 	Stat.CHEST_LUCK: "Chest loot",
 	Stat.MAGNET: "Magnet",
+	Stat.REVIVE_SPEED: "Revive speed",
+	Stat.REVIVE_HP: "Revive health",
 }
 
 

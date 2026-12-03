@@ -74,6 +74,18 @@ func _ready() -> void:
 	await _frames(40)
 	_check(not room.get(&"combat"), "P2 walks into an already-cleared room")
 	_check(not game.get(&"_split_active"), "back to one view when they meet")
+	# Revive: P2 goes down, P1 stands beside them until they get back up.
+	players[1].get(&"state").hp = 0
+	players[1].call(&"_die")
+	await _frames(10)
+	_check(not players[1].call(&"is_alive"), "P2 is downed")
+	players[0].call(&"place_at", players[1].global_position + Vector2(8, 0))
+	for i in 30:
+		if players[1].call(&"is_alive"):
+			break
+		await _frames(15)
+	_check(players[1].call(&"is_alive"), "P1 revives P2 by standing beside them")
+	_check(int(players[1].get(&"state").hp) >= 2, "revived with a heart")
 	# Boss gate: shut with only P1 there, open with both.
 	var boss_room: Node2D = game.call(&"room_node", map.boss_cell)
 	var gate: Door = null

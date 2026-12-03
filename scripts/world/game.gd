@@ -190,6 +190,9 @@ func _build_view() -> void:
 	juice = Juice.new()
 	juice.game = self
 	add_child(juice)
+	var revive := Revive.new()
+	revive.game = self
+	_world.add_child(revive)
 
 	hud = load("res://scripts/ui/hud.gd").new()
 	hud.set(&"game", self)
@@ -538,6 +541,11 @@ func net_world_event(kind: String, data: Dictionary) -> void:
 	match kind:
 		"bomb":
 			Bomb.place(data.pos, _player(int(data.player)))
+		"revive":
+			var downed := _player(int(data.player))
+			if downed and downed.is_local:
+				downed.revive(int(data.hp))
+			Events.callout.emit("REVIVED!", Color("a8e070"))
 		"unlock":
 			var door: FloorMap.DoorInfo = map.doors.get(data.door)
 			if door and door.key_locked:
