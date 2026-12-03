@@ -2,16 +2,28 @@ extends Node
 ## The mouse cursor is the player's own crosshair everywhere - main menu,
 ## hero select, pause, options - never the plain OS arrow.
 ##
-## It's drawn into an image from the Crosshair settings (style, centre,
-## colour, opacity, size) at the window's pixel scale and set as the
-## hardware cursor, so it never lags. During play the live Reticle hides it
-## and draws the animated version (spread, recoil, hit markers, reload).
+## Outside play it draws a live ReticleView at the mouse (so spin and
+## breathing animate, just like in a fight) with the OS cursor hidden.
+## During play the gameplay Reticle takes over (spread, recoil, hit markers,
+## reload ring) and sets `gameplay`.
+##
+## The crosshair is also baked into an image and set as the hardware cursor.
+## That still shows over dropdown lists (popups draw above every canvas
+## layer) and when the mouse is outside the window.
 
 const BASE_HEIGHT := 648.0
 const BASE_WIDTH := 1152.0
 const SHAPES := [Input.CURSOR_ARROW, Input.CURSOR_POINTING_HAND, Input.CURSOR_IBEAM, Input.CURSOR_DRAG, Input.CURSOR_CAN_DROP, Input.CURSOR_MOVE, Input.CURSOR_CROSS]
 
+## True while the in-game Reticle is drawing the crosshair itself.
+var gameplay := false
+## Screenshot tests pin the crosshair somewhere instead of at the mouse.
+var pin := Vector2.INF
 var _key := ""
+var _layer: CanvasLayer
+var _view: ReticleView
+var _inside := true
+var _time := 0.0
 
 
 func _ready() -> void:
@@ -21,6 +33,46 @@ func _ready() -> void:
 			refresh())
 	get_tree().root.size_changed.connect(refresh)
 	refresh.call_deferred()
+	if DisplayServer.get_name() == "headless":
+		return
+	# Above every game and menu layer (the CRT pass is 50, the reticle 60).
+	_layer = CanvasLayer.new()
+	_view = ReticleView.new()
+	_layer.layer = 127
+	add_child(_layer)
+	_layer.add_child(_view)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_MOUSE_EXIT:
+		_inside = false
+	elif what == NOTIFICATION_WM_MOUSE_ENTER:
+		_inside = true
+
+
+func _process(delta: float) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var real_delta := delta / Engine.time_scale if Engine.time_scale > 0.0 else delta
+	_time += real_delta
+	var root := get_tree().root
+	var popup := false
+	for window in root.get_embedded_subwindows():
+		popup = popup or window.visible
+	# The software crosshair, unless gameplay draws its own or the hardware
+	# one has to show (popup open, mouse outside the window).
+	var software := not gameplay and (_inside or pin != Vector2.INF) and not popup
+	_view.visible = software
+	if software:
+		_view.position = (root.get_mouse_position() if pin == Vector2.INF else pin).round()
+		var gap := 0.0
+		if Settings.value(&"crosshair_breathe"):
+			gap += 1.0 if sin(_time * 3.2) > 0.6 else 0.0
+		_view.extra_gap = gap
+		_view.color = Settings.value(&"crosshair_color")
+	var mode := Input.MOUSE_MODE_HIDDEN if (software or gameplay) and _inside and not popup else Input.MOUSE_MODE_VISIBLE
+	if Input.mouse_mode != mode and Input.mouse_mode in [Input.MOUSE_MODE_HIDDEN, Input.MOUSE_MODE_VISIBLE]:
+		Input.mouse_mode = mode
 
 
 ## Rebuilds the cursor if the crosshair or the window scale changed.

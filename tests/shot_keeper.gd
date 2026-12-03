@@ -11,6 +11,10 @@ var args := {}
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var scenario: String = args.get("scenario", "start")
+	if args.has("pin"):
+		# Pin the menu crosshair (normally at the mouse) for the screenshot.
+		var xy := String(args.pin).split(",")
+		Cursor.pin = Vector2(float(xy[0]), float(xy[1]))
 	if scenario in ["menu", "select", "couch", "online", "codex", "padmenu", "padoptions", "options", "rebind"]:
 		if args.has("save"):
 			# A mid-run save so the menu shows CONTINUE (removed again below).

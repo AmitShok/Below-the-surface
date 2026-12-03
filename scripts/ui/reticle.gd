@@ -3,7 +3,8 @@ extends CanvasLayer
 ## Live aiming reticle that replaces the OS cursor. Drives a ReticleView from
 ## gameplay: breathing, weapon spread, recoil kick (spring), hot colour over
 ## slimes, hit markers and the reload ring. All of it is configurable in
-## Options > Crosshair. On paused screens it becomes a calm pointer.
+## Options > Crosshair. Paused or downed, the Cursor autoload's crosshair
+## takes over.
 
 @export var spread_gap := 0.35
 @export var recoil_per_shot := 2.5
@@ -25,21 +26,14 @@ func _ready() -> void:
 	layer = 60
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(_view)
-	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	_view.visible = false
+	_menu_cursor_active = true
 	Fx.link(self, Events.enemy_hit, func(_enemy: Node2D, is_crit: bool) -> void: _view.show_hit(is_crit))
 
 
 func _exit_tree() -> void:
-	# The hardware cursor (the Cursor autoload's crosshair) takes over again.
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-
-
-func _notification(what: int) -> void:
-	# Give the OS cursor back when the mouse leaves the window.
-	if what == NOTIFICATION_WM_MOUSE_EXIT:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif what == NOTIFICATION_WM_MOUSE_ENTER and not _menu_cursor_active:
-		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	# The Cursor autoload's menu crosshair takes over again.
+	Cursor.gameplay = false
 
 
 func _process(delta: float) -> void:
@@ -92,12 +86,11 @@ func _on_attacked() -> void:
 	_pulse_left = 0.06
 
 
-## Menus use the real (hardware) cursor - the Cursor autoload's crosshair -
-## so it always draws on top of popups such as dropdown lists, which open
-## above every canvas layer.
+## Paused or downed, the Cursor autoload draws the (calmer) menu crosshair
+## and handles the OS cursor; in play this reticle draws it.
 func _set_menu_cursor(on: bool) -> void:
 	if on == _menu_cursor_active:
 		return
 	_menu_cursor_active = on
 	_view.visible = not on
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_HIDDEN
+	Cursor.gameplay = not on
