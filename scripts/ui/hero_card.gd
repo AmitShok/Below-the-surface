@@ -284,18 +284,19 @@ func _refresh() -> void:
 		_status.add_theme_color_override(&"font_color", Color("e0394c"))
 		_frame.modulate = Color(0.45, 0.4, 0.4)
 	elif joined and look_locked():
-		# A skin or finish not earned yet: what earns it, where the stats go.
-		var lines := []
-		for entry in [SkinDB.skin(hero_id(), skin_id), SkinDB.finish(finish_id)]:
-			if not SkinDB.is_unlocked(entry):
-				lines.append("%s (%s)" % [entry.unlock.desc, SkinDB.progress(entry)])
-		_stats.visible = false
-		_perk.visible = true
-		_perk.text = "\n".join(lines)
+		# A skin or finish not earned yet, in short (the full wording is in the
+		# unlock toast / README). A skin: two lines where the stats go. A
+		# finish: the gun row itself turns red with its goal.
+		if not SkinDB.is_unlocked(skin):
+			_stats.visible = false
+			_perk.visible = true
+			_perk.text = "Skin locked\n%s" % SkinDB.short_progress(skin)
+			_hero.modulate = Color(0.55, 0.5, 0.6)
+		if not SkinDB.is_unlocked(finish):
+			_gun_name.text = SkinDB.short_progress(finish)
+			_gun_name.add_theme_color_override(&"font_color", Color("e0394c"))
 		_status.text = "LOCKED LOOK"
 		_status.add_theme_color_override(&"font_color", Color("e0394c"))
-		if not SkinDB.is_unlocked(skin):
-			_hero.modulate = Color(0.55, 0.5, 0.6)
 	_stats.queue_redraw()
 
 

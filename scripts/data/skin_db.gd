@@ -133,6 +133,15 @@ static func progress(entry: Dictionary) -> String:
 	return "%d/%d" % [mini(Profile.count(entry.unlock.counter), int(entry.unlock.goal)), int(entry.unlock.goal)]
 
 
+## The unlock in a few letters for the hero card: "Kills 12/150".
+static func short_progress(entry: Dictionary) -> String:
+	if not entry.has("unlock"):
+		return ""
+	var counter := String(entry.unlock.counter).get_slice("_", 0)
+	var noun: String = { "kills": "Kills", "bosses": "Bosses", "wins": "Wins", "elites": "Elites", "best": "Combo", "flawless": "No-hit", "deepest": "Floor" }.get(counter, counter.capitalize())
+	return "%s %s" % [noun, progress(entry)]
+
+
 ## Every (key, label, entry) that can be unlocked, for the unlock toasts.
 static func unlockables() -> Array:
 	var out := []

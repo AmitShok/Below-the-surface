@@ -806,5 +806,5 @@ func _start_daily() -> void:
 ## Hero-select help for the device in use.
 func _hero_hint() -> String:
 	if _mode != Mode.SOLO:
-		return "PADS: A JOIN, X SKIN, Y GUN.  KEYS: Q SKIN, E GUN.  ALL READY = GO!"
+		return "PADS: A JOIN  X SKIN  Y GUN   KEYS: Q SKIN  E GUN"
 	return "D-PAD HERO  X SKIN  Y GUN  A READY  B BACK" if Controls.using_pad else "A/D HERO  Q SKIN  E GUN  ENTER READY  ESC BACK"
