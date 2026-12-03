@@ -115,7 +115,7 @@ func _ready() -> void:
 	_flash_material.shader = HIT_FLASH
 	_sprite.material = _flash_material
 
-	var sheet: Texture2D = load(CharacterDB.get_character(state.character).sheet)
+	var sheet: Texture2D = SkinDB.hero_texture(load(CharacterDB.get_character(state.character).sheet), state.character, state.skin)
 	for dir in 4:
 		var list: Array[Texture2D] = []
 		for row in 7:
@@ -125,7 +125,7 @@ func _ready() -> void:
 			list.append(atlas)
 		_frames.append(list)
 	_sprite.texture = _frames[0][0]
-	var roll_sheet: Texture2D = load("res://assets/art/heroes/%s_roll.png" % state.character)
+	var roll_sheet: Texture2D = SkinDB.hero_texture(load("res://assets/art/heroes/%s_roll.png" % state.character), state.character, state.skin)
 	for i in roll_sheet.get_width() / 16:
 		var roll_atlas := AtlasTexture.new()
 		roll_atlas.atlas = roll_sheet

@@ -156,7 +156,7 @@ func _player_card(state: PlayerState, width: float) -> Control:
 	frame.modulate = def.color
 	card.add_child(frame)
 	var face := TextureRect.new()
-	face.texture = load(def.face)
+	face.texture = SkinDB.hero_texture(load(def.face), state.character, state.skin)
 	face.position = Vector2(6, 6)
 	if state.hp <= 0 and not _won:
 		face.modulate = Color(0.55, 0.35, 0.35)

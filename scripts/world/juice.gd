@@ -53,6 +53,7 @@ func _on_enemy_killed(enemy: Node2D) -> void:
 	combo += 1
 	_combo_left = COMBO_WINDOW
 	Profile.add("kills")
+	_add_per_hero("kills_")
 	Profile.best("best_combo", combo)
 	Run.run_best_combo = maxi(Run.run_best_combo, combo)
 	Sound.play(&"enemy_crit", at, 1.0 + minf(combo, 20) * 0.04)
@@ -137,6 +138,17 @@ func mark_hurt(cell: Vector2i) -> void:
 
 func _on_boss_died(_boss: Node2D) -> void:
 	Profile.add("bosses")
+	_add_per_hero("bosses_")
 	Run.run_bosses += 1
 	if Run.players.size() > 1:
 		Profile.add("coop_bosses")
+
+
+## Per-hero counters (skin unlocks): every hero played on this machine.
+func _add_per_hero(prefix: String) -> void:
+	var heroes := {}
+	for state in Run.players:
+		if Run.is_local(state):
+			heroes[String(state.character)] = true
+	for hero in heroes:
+		Profile.add(prefix + hero)

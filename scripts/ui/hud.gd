@@ -396,7 +396,7 @@ class PlayerPanel extends Control:
 		if gun.is_empty():
 			return
 		var gun_y := row + 13.0
-		var tex := GunDB.icon(gun.id)
+		var tex := SkinDB.gun_texture(gun.id, SkinDB.finish_for(state, gun.id))
 		draw_texture(tex, Vector2(_x(0.0, tex.get_width()), gun_y))
 		var def := GunDB.get_gun(gun.id)
 		var gx := 4.0 + tex.get_width()

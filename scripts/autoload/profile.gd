@@ -14,6 +14,8 @@ var counters := {}     # String -> int
 var done := {}         # challenge id -> true
 var history: Array = []  # newest first, at most HISTORY_MAX run summaries
 var daily := {}         # "YYYY-MM-DD" -> best daily score
+## Chosen look per hero: "skin_<hero>" / "finish_<hero>" -> id (SkinDB).
+var cosmetics := {}
 ## Unlocked during the current run (shown on the end screen).
 var run_unlocks: Array = []
 var _dirty := false
@@ -95,6 +97,7 @@ func locked_ids() -> Array:
 
 
 func _check() -> void:
+	_check_cosmetics(true)
 	for challenge in ChallengeDB.CHALLENGES:
 		if done.has(challenge.id):
 			continue
@@ -108,6 +111,41 @@ func _check() -> void:
 				Events.toast.emit("NEW: %s" % name_of(id))
 			Sound.play(&"secret")
 
+
+
+## Skins and gun finishes: a toast the moment one unlocks (quiet = mark
+## the ones already earned without a fanfare, e.g. on load).
+func _check_cosmetics(loud: bool) -> void:
+	for entry in SkinDB.unlockables():
+		if done.has(entry[0]) or not SkinDB.is_unlocked(entry[2]):
+			continue
+		done[entry[0]] = true
+		_mark()
+		if loud:
+			Events.toast.emit("NEW " + String(entry[1]))
+			Sound.play(&"secret")
+
+
+# --- Cosmetics -------------------------------------------------------------------------
+
+func skin_of(hero: StringName) -> StringName:
+	var id := StringName(cosmetics.get("skin_" + String(hero), String(SkinDB.CLASSIC)))
+	return id if SkinDB.is_unlocked(SkinDB.skin(hero, id)) else SkinDB.CLASSIC
+
+
+func finish_of(hero: StringName) -> StringName:
+	var id := StringName(cosmetics.get("finish_" + String(hero), String(SkinDB.STANDARD)))
+	return id if SkinDB.is_unlocked(SkinDB.finish(id)) else SkinDB.STANDARD
+
+
+func set_skin(hero: StringName, id: StringName) -> void:
+	cosmetics["skin_" + String(hero)] = String(id)
+	_mark()
+
+
+func set_finish(hero: StringName, id: StringName) -> void:
+	cosmetics["finish_" + String(hero)] = String(id)
+	_mark()
 
 ## Display name for any item / gun / trinket id.
 static func name_of(id: StringName) -> String:
@@ -136,11 +174,12 @@ func save() -> void:
 		return
 	var file := FileAccess.open(PATH, FileAccess.WRITE)
 	if file:
-		file.store_string(JSON.stringify({ "found": found, "counters": counters, "done": done, "history": history, "daily": daily }))
+		file.store_string(JSON.stringify({ "found": found, "counters": counters, "done": done, "history": history, "daily": daily, "cosmetics": cosmetics }))
 
 
 func load_profile() -> void:
 	found = {}
+	cosmetics = {}
 	counters = {}
 	done = {}
 	if disabled or not FileAccess.file_exists(PATH):
@@ -152,6 +191,8 @@ func load_profile() -> void:
 		done = data.get("done", {})
 		history = data.get("history", [])
 		daily = data.get("daily", {})
+		cosmetics = data.get("cosmetics", {})
+		_check_cosmetics(false)
 
 
 ## Wipes everything (Options -> reset progress, tests).
@@ -161,6 +202,7 @@ func reset() -> void:
 	done = {}
 	history = []
 	daily = {}
+	cosmetics = {}
 	_mark()
 
 
@@ -172,6 +214,7 @@ func use_test_profile() -> void:
 	done = {}
 	history = []
 	daily = {}
+	cosmetics = {}
 	_dirty = false
 
 

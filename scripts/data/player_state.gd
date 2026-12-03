@@ -15,6 +15,9 @@ var index := 0
 ## -1 = keyboard + mouse, 0.. = gamepad device.
 var device := -1
 var character: StringName = &"ninja"
+## Looks (SkinDB): the hero skin and the starter gun finish.
+var skin: StringName = &"classic"
+var finish: StringName = &"standard"
 ## Online: the peer that owns (controls) this player. 1 = host / offline.
 var peer_id := 1
 var display_name := ""
@@ -48,6 +51,8 @@ static func create(character_id: StringName, player_index: int, device_id: int) 
 	state.index = player_index
 	state.device = device_id
 	state.character = character_id
+	state.skin = Profile.skin_of(character_id)
+	state.finish = Profile.finish_of(character_id)
 	state.max_hp = int(def.hearts) * 2
 	state.hp = state.max_hp
 	state.armor = def.armor
@@ -272,6 +277,7 @@ func to_dict() -> Dictionary:
 		gun_list.append({ "id": String(gun.id), "ammo": gun.ammo, "mag": gun.mag })
 	return {
 		"index": index, "device": device, "character": String(character), "peer": peer_id, "name": display_name,
+		"skin": String(skin), "finish": String(finish),
 		"max_hp": max_hp, "hp": hp, "armor": armor,
 		"coins": coins, "keys": keys, "bombs": bombs,
 		"items": items.map(func(id: StringName) -> String: return String(id)),
@@ -286,6 +292,8 @@ static func from_dict(data: Dictionary) -> PlayerState:
 	state.index = int(data.get("index", 0))
 	state.device = int(data.get("device", -1))
 	state.character = StringName(data.get("character", "ninja"))
+	state.skin = StringName(data.get("skin", "classic"))
+	state.finish = StringName(data.get("finish", "standard"))
 	state.peer_id = int(data.get("peer", 1))
 	state.display_name = String(data.get("name", ""))
 	state.max_hp = int(data.get("max_hp", 6))

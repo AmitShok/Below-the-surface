@@ -68,7 +68,7 @@ func _sync() -> void:
 		_anim_left = 0.0
 		_reload_left = 0.0
 		var data := GunDB.get_gun(_gun_id)
-		_sprite.texture = GunDB.icon(_gun_id)
+		_sprite.texture = SkinDB.gun_texture(_gun_id, SkinDB.finish_for(state, _gun_id))
 		_sprite.centered = false
 		var grip := Vector2(data.grip[0], data.grip[1])
 		_sprite.offset = -grip

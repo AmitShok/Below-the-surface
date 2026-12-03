@@ -24,6 +24,10 @@ var hero_index := 0
 var player_label := ""
 ## False for online partners' cards (read-only).
 var interactive := true
+## The look on show (SkinDB). Your own cards follow the Profile; a locked
+## one can be previewed but not readied.
+var skin_id: StringName = &"classic"
+var finish_id: StringName = &"standard"
 
 var _bg: NinePatchRect
 var _frame: NinePatchRect
@@ -126,7 +130,62 @@ func _ready() -> void:
 
 func set_hero(index: int) -> void:
 	hero_index = posmod(index, CharacterDB.ORDER.size())
+	if interactive:
+		skin_id = Profile.skin_of(hero_id())
+		finish_id = Profile.finish_of(hero_id())
 	_refresh()
+
+
+## Online partners: show the look they picked.
+func set_look(skin: StringName, finish: StringName) -> void:
+	skin_id = skin
+	finish_id = finish
+	_refresh()
+
+
+## Next / previous skin for this hero (locked ones preview, not saved).
+func cycle_skin(step: int) -> void:
+	if not joined or is_ready or not interactive or is_locked():
+		return
+	var list := SkinDB.skins(hero_id())
+	var at := 0
+	for i in list.size():
+		if list[i].id == skin_id:
+			at = i
+	var entry: Dictionary = list[posmod(at + step, list.size())]
+	skin_id = entry.id
+	if SkinDB.is_unlocked(entry):
+		Profile.set_skin(hero_id(), skin_id)
+	_pop(&"ui_hover")
+
+
+## Next / previous finish for this hero's starter gun.
+func cycle_finish(step: int) -> void:
+	if not joined or is_ready or not interactive or is_locked():
+		return
+	var list := SkinDB.finishes()
+	var at := 0
+	for i in list.size():
+		if list[i].id == finish_id:
+			at = i
+	var entry: Dictionary = list[posmod(at + step, list.size())]
+	finish_id = entry.id
+	if SkinDB.is_unlocked(entry):
+		Profile.set_finish(hero_id(), finish_id)
+	_pop(&"ui_hover")
+
+
+func _pop(sound: StringName) -> void:
+	Sound.play(sound)
+	_hero.scale = Vector2(1.25, 0.8)
+	create_tween().tween_property(_hero, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_refresh()
+	changed.emit()
+
+
+## The skin or finish on show isn't earned yet.
+func look_locked() -> bool:
+	return not SkinDB.is_unlocked(SkinDB.skin(hero_id(), skin_id)) or not SkinDB.is_unlocked(SkinDB.finish(finish_id))
 
 
 func hero_id() -> StringName:
@@ -146,7 +205,7 @@ func browse(step: int) -> void:
 func set_ready(value: bool) -> void:
 	if not joined or value == is_ready:
 		return
-	if value and is_locked():
+	if value and (is_locked() or look_locked()):
 		Sound.play(&"empty_click")
 		return
 	is_ready = value
@@ -184,14 +243,20 @@ func _refresh() -> void:
 	_tag.text = player_label if player_label != "" else "P%d" % (slot + 1)
 	_device_icon.texture = KEYBOARD if device == -1 else (GAMEPAD if device >= 0 else null)
 	_device_icon.visible = joined
-	_atlas.atlas = load(def.sheet)
+	_atlas.atlas = SkinDB.hero_texture(load(def.sheet), hero_id(), skin_id)
 	_atlas.region = Rect2(0, 0, 16, 16)
 	_name.text = String(def.name).to_upper()
 	_name.add_theme_color_override(&"font_color", def.color)
-	_title.text = String(def.title)
+	var skin := SkinDB.skin(hero_id(), skin_id)
+	_title.text = String(def.title) if skin_id == SkinDB.CLASSIC else String(skin.name)
+	_title.add_theme_color_override(&"font_color", Wood.MUTED if skin_id == SkinDB.CLASSIC else Wood.GOLD)
 	var gun := GunDB.get_gun(def.gun)
-	_gun_icon.texture = GunDB.icon(def.gun)
-	_gun_name.text = String(gun.name)
+	_gun_icon.texture = SkinDB.gun_texture(def.gun, finish_id)
+	var finish := SkinDB.finish(finish_id)
+	# The row only fits ~12 letters: a finish shows its name in gold (the icon
+	# already shows which gun it is).
+	_gun_name.text = String(gun.name) if finish_id == SkinDB.STANDARD else String(finish.name)
+	_gun_name.add_theme_color_override(&"font_color", Wood.TEXT if finish_id == SkinDB.STANDARD else Wood.GOLD)
 	if is_ready:
 		_status.text = "READY!"
 		_status.add_theme_color_override(&"font_color", Wood.GOLD)
@@ -218,6 +283,19 @@ func _refresh() -> void:
 		_status.text = "SEE THE CODEX"
 		_status.add_theme_color_override(&"font_color", Color("e0394c"))
 		_frame.modulate = Color(0.45, 0.4, 0.4)
+	elif joined and look_locked():
+		# A skin or finish not earned yet: what earns it, where the stats go.
+		var lines := []
+		for entry in [SkinDB.skin(hero_id(), skin_id), SkinDB.finish(finish_id)]:
+			if not SkinDB.is_unlocked(entry):
+				lines.append("%s (%s)" % [entry.unlock.desc, SkinDB.progress(entry)])
+		_stats.visible = false
+		_perk.visible = true
+		_perk.text = "\n".join(lines)
+		_status.text = "LOCKED LOOK"
+		_status.add_theme_color_override(&"font_color", Color("e0394c"))
+		if not SkinDB.is_unlocked(skin):
+			_hero.modulate = Color(0.55, 0.5, 0.6)
 	_stats.queue_redraw()
 
 
@@ -244,9 +322,18 @@ func _process(delta: float) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and interactive and joined and device == -1:
+	# Mouse: click the hero to change skin, the gun row to change its finish
+	# (right click goes back), anywhere else below the hero to ready up.
+	if event is InputEventMouseButton and event.pressed and interactive and joined and device == -1:
 		var p: Vector2 = event.position
-		if p.y > 60:
+		var step := -1 if event.button_index == MOUSE_BUTTON_RIGHT else 1
+		if event.button_index not in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+			return
+		if p.y >= 14 and p.y < 64 and p.x > 22 and p.x < SIZE.x - 22:
+			cycle_skin(step)
+		elif p.y >= 119 and p.y < 134:
+			cycle_finish(step)
+		elif p.y > 60 and event.button_index == MOUSE_BUTTON_LEFT:
 			set_ready(not is_ready)
 
 

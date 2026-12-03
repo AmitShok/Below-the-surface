@@ -3,7 +3,7 @@ extends Node
 ## Scenarios: menu, select, couch, online, start, combat, boss, shop,
 ## treasure, split (2 couch players in different rooms).
 ## Options: floor=, hero=, players= (couch run), items=a,b, guns=a,b,
-## wait=, fire=.
+## wait=, fire=. Looks: skin=, finish= (unlocked for the shot), locked (keep them locked).
 
 var args := {}
 
@@ -11,6 +11,10 @@ var args := {}
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var scenario: String = args.get("scenario", "start")
+	if (args.has("skin") or args.has("finish")) and not args.has("locked"):
+		for row in SkinDB.unlockables():
+			var unlock: Dictionary = row[2].unlock
+			Profile.counters[unlock.counter] = maxi(int(Profile.counters.get(unlock.counter, 0)), int(unlock.goal))
 	if args.has("pin"):
 		# Pin the menu crosshair (normally at the mouse) for the screenshot.
 		var xy := String(args.pin).split(",")
@@ -32,6 +36,11 @@ func _ready() -> void:
 				menu.call(&"_open_heroes", 0)
 				var cards: Array = menu.get(&"_cards")
 				cards[0].call(&"set_hero", int(args.get("pick", "1")))
+				if args.has("skin") or args.has("finish"):
+					var card: Control = cards[0]
+					card.set(&"skin_id", StringName(args.get("skin", card.get(&"skin_id"))))
+					card.set(&"finish_id", StringName(args.get("finish", card.get(&"finish_id"))))
+					card.call(&"_refresh")
 			"couch":
 				menu.call(&"_open_heroes", 1)
 				var cards: Array = menu.get(&"_cards")
@@ -174,6 +183,10 @@ func _ready() -> void:
 	if args.has("boss"):
 		EnemyDB.forced_boss = StringName(args.boss)
 	Run.start_new(entries, int(args.get("seed", "12345")))
+	if args.has("skin"):
+		Run.players[0].skin = StringName(args.skin)
+	if args.has("finish"):
+		Run.players[0].finish = StringName(args.finish)
 	Run.floor_number = int(args.get("floor", "1"))
 	get_tree().change_scene_to_file("res://scenes/game.tscn")
 	await _frames(20)

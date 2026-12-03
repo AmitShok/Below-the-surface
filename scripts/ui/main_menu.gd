@@ -339,6 +339,10 @@ func _heroes_input(event: InputEvent) -> void:
 				card.browse(-1)
 			KEY_D, KEY_RIGHT:
 				card.browse(1)
+			KEY_Q:
+				card.cycle_skin(1)
+			KEY_E:
+				card.cycle_finish(1)
 			KEY_ENTER, KEY_SPACE, KEY_KP_ENTER:
 				card.set_ready(not card.is_ready)
 			KEY_ESCAPE:
@@ -369,6 +373,10 @@ func _heroes_input(event: InputEvent) -> void:
 				card.browse(-1)
 			JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_RIGHT_SHOULDER:
 				card.browse(1)
+			JOY_BUTTON_X:
+				card.cycle_skin(1)
+			JOY_BUTTON_Y:
+				card.cycle_finish(1)
 			JOY_BUTTON_A, JOY_BUTTON_START:
 				card.set_ready(not card.is_ready)
 			JOY_BUTTON_B:
@@ -522,6 +530,8 @@ func _refresh_lobby() -> void:
 		_lobby_row.add_child(card)
 		card.set_hero(maxi(0, CharacterDB.ORDER.find(StringName(entry.character))))
 		card.set_joined(true, -1 if mine else -2)
+		if not mine:
+			card.set_look(StringName(entry.get("skin", "classic")), StringName(entry.get("finish", "standard")))
 		if mine:
 			card.changed.connect(_send_lobby_pick)
 			card.set_meta(&"mine", true)
@@ -560,6 +570,10 @@ func _lobby_input(event: InputEvent) -> void:
 		match event.physical_keycode:
 			KEY_A, KEY_LEFT:
 				card.browse(-1)
+			KEY_Q:
+				card.cycle_skin(1)
+			KEY_E:
+				card.cycle_finish(1)
 			KEY_D, KEY_RIGHT:
 				card.browse(1)
 	elif event is InputEventJoypadButton and event.pressed:
@@ -567,6 +581,10 @@ func _lobby_input(event: InputEvent) -> void:
 			card.browse(-1)
 		elif event.button_index == JOY_BUTTON_DPAD_RIGHT:
 			card.browse(1)
+		elif event.button_index == JOY_BUTTON_X:
+			card.cycle_skin(1)
+		elif event.button_index == JOY_BUTTON_Y:
+			card.cycle_finish(1)
 
 
 func _continue() -> void:
@@ -788,5 +806,5 @@ func _start_daily() -> void:
 ## Hero-select help for the device in use.
 func _hero_hint() -> String:
 	if _mode != Mode.SOLO:
-		return "GAMEPADS: PRESS A TO JOIN.  ALL READY = GO!"
-	return "D-PAD BROWSE   A READY   B BACK" if Controls.using_pad else "A/D BROWSE   ENTER READY   ESC BACK"
+		return "PADS: A JOIN, X SKIN, Y GUN.  KEYS: Q SKIN, E GUN.  ALL READY = GO!"
+	return "D-PAD HERO  X SKIN  Y GUN  A READY  B BACK" if Controls.using_pad else "A/D HERO  Q SKIN  E GUN  ENTER READY  ESC BACK"

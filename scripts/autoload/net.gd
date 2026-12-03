@@ -26,7 +26,7 @@ const MAX_PLAYERS := 4
 const SNAPSHOT_RATE := 20.0
 
 var mode := Mode.OFFLINE
-## peer_id -> { "name": String, "character": String, "ready": bool }
+## peer_id -> { "name": String, "character": String, "skin": String, "finish": String, "ready": bool }
 var lobby := {}
 var player_name := "Player"
 
@@ -76,7 +76,7 @@ func host(port := DEFAULT_PORT) -> Error:
 		return err
 	multiplayer.multiplayer_peer = peer
 	mode = Mode.HOST
-	lobby = { 1: { "name": player_name, "character": "ninja", "ready": true } }
+	lobby = { 1: { "name": player_name, "character": "ninja", "skin": String(Profile.skin_of(&"ninja")), "finish": String(Profile.finish_of(&"ninja")), "ready": true } }
 	lan_code = encode(lan_ip(), port)
 	room_code = ""
 	lobby_changed.emit()
@@ -117,16 +117,21 @@ func _reset() -> void:
 	lobby_changed.emit()
 
 
+## My pick in the lobby: hero plus my look for it (from my own Profile).
 func set_character(character: StringName) -> void:
+	var skin := String(Profile.skin_of(character))
+	var finish := String(Profile.finish_of(character))
 	if mode == Mode.HOST:
 		lobby[1].character = String(character)
+		lobby[1].skin = skin
+		lobby[1].finish = finish
 		_broadcast_lobby()
 	elif mode == Mode.CLIENT:
-		_register.rpc_id(1, player_name, String(character))
+		_register.rpc_id(1, player_name, String(character), skin, finish)
 
 
 func _on_connected() -> void:
-	_register.rpc_id(1, player_name, "ninja")
+	_register.rpc_id(1, player_name, "ninja", String(Profile.skin_of(&"ninja")), String(Profile.finish_of(&"ninja")))
 	connected.emit()
 
 
@@ -144,11 +149,11 @@ func _on_peer_disconnected(id: int) -> void:
 
 
 @rpc("any_peer", "reliable")
-func _register(display_name: String, character: String) -> void:
+func _register(display_name: String, character: String, skin: String, finish: String) -> void:
 	if mode != Mode.HOST or Run.active:
 		return
 	var id := multiplayer.get_remote_sender_id()
-	lobby[id] = { "name": display_name.substr(0, 16), "character": character, "ready": true }
+	lobby[id] = { "name": display_name.substr(0, 16), "character": character, "skin": skin, "finish": finish, "ready": true }
 	_broadcast_lobby()
 
 
@@ -171,7 +176,8 @@ func start_run() -> void:
 	ids.sort()
 	var entries := []
 	for id in ids:
-		entries.append({ "character": lobby[id].character, "peer": id, "name": lobby[id].name })
+		entries.append({ "character": lobby[id].character, "peer": id, "name": lobby[id].name,
+			"skin": lobby[id].get("skin", "classic"), "finish": lobby[id].get("finish", "standard") })
 	_start.rpc(randi(), entries, Profile.locked_ids(), Run.descent)
 
 

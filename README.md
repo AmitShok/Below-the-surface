@@ -144,6 +144,7 @@ Open the folder in the Godot Project Manager and press **Run** (F5). The main sc
   - **Controls:** rebind every action's key and its controller button. Click a binding, then press the new key or button; Esc or Start cancels. Arrow keys and Shift keep working as extra keys.
 - **Prompts follow you.** The first room's help text switches between keyboard and controller wording, depending on what you touched last, and shows your own bindings. So does the hero-select hint.
 - **Pause screen** listing every player's stats, items and synergies.
+- **Skins and gun finishes.** Every hero has three unlockable skins: 150 kills, 3 bosses and one win as that hero. Seven finishes recolour your starting gun: Rusted (300 kills), Bone (10 elites), Jade (5 bosses), Crimson (40 combo), Spectral (15 flawless rooms), Obsidian (reach floor 7) and Solid Gold (3 wins). On hero select, press Q (pad X) or click the hero to change skin, and E (pad Y) or click the gun to change finish; right click goes back. A locked look shows what unlocks it and how close you are, and you can't ready up in it. Your choice is saved per hero, and online partners see your look. A toast announces each unlock.
 
 ## Cheat menu (testing)
 
@@ -231,6 +232,7 @@ Several systems were carried over from Slime-Out: the event bus, settings, the s
 & "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --headless --path . res://tests/items_test.tscn      # Gunsmith's Die rerolls the held gun, Six-Sided Die rerolls a shop
 & "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --headless --path . res://tests/combo_test.tscn      # Arsenal combos: gun perks, trinket synergies, poison/fear/execute, souls, boomerang, Broken Watch, Mirror Shard
 & "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --headless --path . res://tests/cheat_test.tscn      # cheat menu: give/spawn/remove, monsters, bosses, drops, toggles (invincible, infinite ammo...)
+& "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --headless --path . res://tests/skins_test.tscn      # every skin and finish recolours its art, unlock counters, saved choice, online entries, hero card lock
 & "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --path . res://tests/shot.tscn -- scenario=combat floor=3 out=C:/tmp/shot.png
 & "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --path . res://tests/anim_test.tscn -- out=C:/tmp/anim.png   # contact sheet: dodge roll + every reload style
 ```

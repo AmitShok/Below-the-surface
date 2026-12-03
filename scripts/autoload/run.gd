@@ -83,6 +83,11 @@ func start_new(entries: Array, seed_value := 0, locked_list = null) -> void:
 			var state := PlayerState.create(StringName(entry.get("character", "ninja")), i, int(entry.get("device", -1)))
 			state.peer_id = int(entry.get("peer", 1))
 			state.display_name = String(entry.get("name", ""))
+			# Online partners bring their own look; local players use the Profile.
+			if entry.has("skin"):
+				state.skin = StringName(entry.skin)
+			if entry.has("finish"):
+				state.finish = StringName(entry.finish)
 			players.append(state)
 		else:
 			players.append(PlayerState.create(StringName(entry), i, -1 if i == 0 else i - 1))
@@ -97,7 +102,7 @@ func start_new(entries: Array, seed_value := 0, locked_list = null) -> void:
 ## The run entries again (used by "Run it back" on the end screen).
 func entries() -> Array:
 	return players.map(func(p: PlayerState) -> Dictionary:
-		return { "character": String(p.character), "device": p.device, "peer": p.peer_id, "name": p.display_name })
+		return { "character": String(p.character), "device": p.device, "peer": p.peer_id, "name": p.display_name, "skin": String(p.skin), "finish": String(p.finish) })
 
 
 ## Is this player driven from this machine?
