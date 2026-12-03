@@ -11,7 +11,10 @@ signal reloaded
 
 const MULTISHOT_FAN := 0.16  # radians between extra shots
 const RECOIL := 2.0
-const HOLD_DISTANCE := 5.0
+const HOLD_DISTANCE := 3.0
+## Where the hands hold the gun, relative to the hero's feet: hand height,
+## nudged to the side the hero faces.
+const HAND_HEIGHT := -4.5
 
 var player: Node2D
 var state: PlayerState
@@ -29,12 +32,21 @@ var _trigger_was_down := false
 var _anim: ReloadAnim
 var _anim_left := 0.0
 var _anim_total := 1.0
+## Fists drawn on the grip (and on the barrel of long guns).
+var _front_hand := GunHand.new()
+var _back_hand := GunHand.new()
+var _two_handed := false
 
 
 func _ready() -> void:
 	add_child(_holder)
 	_holder.add_child(_sprite)
-	_sprite.z_index = 1
+	_sprite.z_index = 0
+	# The support hand sits behind the gun, the trigger hand in front of it.
+	_back_hand.z_index = -1
+	_front_hand.z_index = 1
+	_holder.add_child(_back_hand)
+	_holder.add_child(_front_hand)
 	_anim = ReloadAnim.new(self, _holder, _sprite)
 
 
@@ -61,6 +73,17 @@ func _sync() -> void:
 		var grip := Vector2(data.grip[0], data.grip[1])
 		_sprite.offset = -grip
 		_muzzle = Vector2(data.muzzle[0], data.muzzle[1]) - grip
+		# Trigger hand on the grip; long guns get a support hand on the barrel.
+		var skin: Color = CharacterDB.get_character(state.character).get("hand", Color("f1c471"))
+		_front_hand.color = skin
+		_back_hand.color = skin.darkened(0.15)
+		_front_hand.position = Vector2(0, 0.5)
+		var width := _sprite.texture.get_width()
+		_two_handed = width >= 14
+		_back_hand.visible = _two_handed
+		_back_hand.position = Vector2(clampf(_muzzle.x - 5.0, 4.0, 9.0), 0.5)
+		_front_hand.queue_redraw()
+		_back_hand.queue_redraw()
 		_holder.position = Vector2(HOLD_DISTANCE, 0)
 		# Pop the new gun in.
 		_holder.scale = Vector2(0.4, 1.4)
@@ -83,13 +106,20 @@ func reload_progress() -> float:
 	return 1.0 - _reload_left / _reload_total if is_reloading() else 1.0
 
 
-## Points the gun; flips instead of rotating upside down.
+## Points the gun from the hands; flips instead of rotating upside down.
 func aim(direction: Vector2) -> void:
 	aim_angle = direction.angle()
 	rotation = aim_angle
-	scale.y = -1.0 if direction.x < 0.0 else 1.0
-	# Guns pointing up sit behind the body.
-	z_index = -1 if direction.y < -0.5 else 1
+	var side := -1.0 if direction.x < 0.0 else 1.0
+	scale.y = side
+	# Aiming up the gun is held beside the head and drawn behind the body;
+	# otherwise at hand height, pushed a little along the aim.
+	var up := direction.y < -0.35
+	position = Vector2(side * (3.0 if up else 1.5), HAND_HEIGHT) + direction * 1.0
+	# Behind the body (hands included) when aiming up, in front otherwise.
+	z_index = -2 if up else 1
+	# Aiming up, the body hides the support hand.
+	_back_hand.visible = _two_handed and not up
 
 
 func muzzle_position() -> Vector2:
@@ -376,3 +406,13 @@ func center_position() -> Vector2:
 	if _sprite.texture == null:
 		return _holder.global_position
 	return _holder.global_transform * (_sprite.texture.get_size() * 0.5 + _sprite.offset)
+
+
+## A small fist (outline + skin) drawn where a hand holds the gun.
+class GunHand extends Node2D:
+	var color := Color("f1c471")
+
+	func _draw() -> void:
+		draw_rect(Rect2(-2, -2, 4, 4), Color("141b1b"))
+		draw_rect(Rect2(-1, -1, 2, 2), color)
+		draw_rect(Rect2(-1, -1, 2, 1), color.lightened(0.25))

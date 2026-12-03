@@ -291,6 +291,33 @@ func _ready() -> void:
 				player.call(&"_ping", Vector2.RIGHT, (node as Node2D).global_position + Vector2(0, -6))
 				break
 		await _frames(int(args.ping))
+	if args.has("aimsheet"):
+		# 8 aim directions x 4 guns, cropped round the hero and enlarged.
+		player.set(&"controllable", false)
+		var guns_to_show := ["kunai_pistol", "hunter_crossbow", "boom_tube", "gatling"]
+		var crop := 66
+		var zoom := 2
+		var sheet := Image.create(8 * crop * zoom + 9 * 4, guns_to_show.size() * crop * zoom + (guns_to_show.size() + 1) * 4, false, Image.FORMAT_RGBA8)
+		sheet.fill(Color("1a1c2c"))
+		for g in guns_to_show.size():
+			var st: PlayerState = player.get(&"state")
+			st.add_gun(StringName(guns_to_show[g]))
+			st.changed.emit()
+			await _frames(20)
+			for d in 8:
+				var dir := Vector2.from_angle(d * TAU / 8.0 - PI * 0.5)
+				player.get(&"gun").call(&"aim", dir)
+				player.call(&"_set_facing", dir)
+				await _frames(4)
+				var img := get_viewport().get_texture().get_image()
+				img.convert(Image.FORMAT_RGBA8)
+				img.linear_to_srgb()
+				var at: Vector2 = get_viewport().get_canvas_transform() * (player.global_position + Vector2(0, -8))
+				var part := img.get_region(Rect2i(Vector2i(at) - Vector2i(crop / 2, crop / 2), Vector2i(crop, crop)))
+				part.resize(crop * zoom, crop * zoom, Image.INTERPOLATE_NEAREST)
+				sheet.blit_rect(part, Rect2i(Vector2i.ZERO, part.get_size()), Vector2i(4 + d * (crop * zoom + 4), 4 + g * (crop * zoom + 4)))
+		sheet.save_png(args.aimsheet)
+		print("AIMSHEET saved")
 	if args.has("killboss"):
 		var bosses := get_tree().get_nodes_in_group(&"bosses")
 		player.set(&"_iframes", 9999.0)
