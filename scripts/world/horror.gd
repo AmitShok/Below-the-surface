@@ -55,6 +55,15 @@ func _ready() -> void:
 	overlay.set_shader_parameter(&"desaturate", theme.get("desaturate", 0.0))
 	overlay.set_shader_parameter(&"aberration", theme.get("aberration", 0.0))
 	var tint: Color = theme.get("tint", Color.WHITE)
+	# Curses colour the whole floor.
+	match Run.omen():
+		"blood_moon":
+			tint *= Color(1.18, 0.78, 0.78)
+			overlay.set_shader_parameter(&"vignette", 0.48)
+		"darkness":
+			overlay.set_shader_parameter(&"vignette", 0.6)
+		"unknown":
+			tint *= Color(0.92, 0.88, 1.05)
 	overlay.set_shader_parameter(&"tint", Vector3(tint.r, tint.g, tint.b))
 	overlay.set_shader_parameter(&"distort", theme.get("distort", 0.0))
 	Sound.set_music_pitch(float(theme.get("music_pitch", 1.0)))
@@ -151,6 +160,10 @@ func _tick_lights(delta: float, players: Array) -> void:
 			_blackout_timer = every * randf_range(0.7, 1.3)
 			_do_blackout(players)
 	var light := _flicker
+	# Curse of Darkness: the light never holds steady.
+	if Run.omen() == "darkness":
+		var t := Time.get_ticks_msec() * 0.001
+		light *= 1.0 - 0.22 * absf(sin(t * 13.0) * sin(t * 7.3))
 	ambient.color = _base_ambient * Color(light, light, light)
 	for player in players:
 		player.call(&"set_light_mult", light * (1.0 - _blackout * 0.85))

@@ -127,6 +127,13 @@ func _draw() -> void:
 			for i in shown:
 				draw_texture(_mini_icon(left[i]), Vector2(floorf(x0 + i * 6), pos.y + 3))
 	if lost:
+		# Static over the lost map.
+		var seed_value := int(_time * 12.0)
+		for i in int(size.x * size.y / 9.0):
+			var h := absi(hash([seed_value, i]))
+			var p := Vector2(h % int(size.x), (h / 7) % int(size.y))
+			draw_rect(Rect2(p, Vector2.ONE), Color(0.6, 0.5, 0.7, 0.12 + float(h % 5) * 0.04))
+	if lost:
 		Hud.outlined(self, get_theme_default_font(), Vector2(0, size.y - 4), "?", 8, Color("a5608b"), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 3)
 	# Players.
 	for player in game.get(&"players"):
