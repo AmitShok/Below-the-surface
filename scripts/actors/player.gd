@@ -565,7 +565,7 @@ func remote_event(kind: String, data: Dictionary) -> void:
 ## Returns true when the hit landed (false during i-frames / rolls, and on
 ## remote puppets - their own machine decides).
 func hurt(amount: int, from: Vector2) -> bool:
-	if not is_local or _dead or _iframes > 0.0:
+	if not is_local or _dead or _iframes > 0.0 or CheatMenu.god:
 		return false
 	# Fragile (glass cannon curses): every hit cuts deeper.
 	var result := state.take_hit(amount + state.stat_int(Stats.Stat.FRAGILE))

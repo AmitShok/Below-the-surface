@@ -45,7 +45,7 @@ func _process(delta: float) -> void:
 		if _player:
 			_player.gun.fired.connect(_on_attacked)
 
-	_view.menu_mode = get_tree().paused or _player == null or not _player.is_alive()
+	_view.menu_mode = get_tree().paused or CheatMenu.is_open or _player == null or not _player.is_alive()
 	_set_menu_cursor(_view.menu_mode)
 	if _view.menu_mode:
 		return

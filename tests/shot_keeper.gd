@@ -365,6 +365,18 @@ func _ready() -> void:
 	if args.has("build"):
 		Input.action_press(&"build")
 		await _frames(15)
+	if args.has("cheats"):
+		for child in game.get_children():
+			if child is CheatMenu:
+				for id in [&"ghost_egg", &"octopus", &"broken_watch"]:
+					game.get(&"players")[0].state.add_item(id)
+				game.get(&"players")[0].state.add_gun(&"harpoon")
+				game.get(&"players")[0].state.set_trinket(&"skull_ring")
+				child.call(&"open")
+				child.call(&"_select_tab", int(args.cheats))
+				if args.has("hover"):
+					child.get(&"_info").text = "Click to remove Ghost Egg  [ITEM]  Kills release a hungry soul"
+		await _frames(20)
 	if scenario == "pause":
 		for child in game.get_children():
 			if child.has_method(&"_open") and child.get_script().resource_path.ends_with("pause_menu.gd"):

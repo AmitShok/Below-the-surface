@@ -77,7 +77,10 @@ func modifiers() -> Array:
 
 
 func stat(which: Stats.Stat) -> float:
-	return Stats.compute(which, modifiers())
+	var value := Stats.compute(which, modifiers())
+	if CheatMenu.any_on:
+		value = CheatMenu.adjust_stat(which, value)
+	return value
 
 
 func stat_int(which: Stats.Stat) -> int:
@@ -341,6 +344,29 @@ func set_trinket(id: StringName) -> StringName:
 	_refresh_synergies()
 	changed.emit()
 	return old
+
+
+## Takes an item (passive or active) out of the build (cheat menu). Its
+## stats and synergies go with it; one-time pickups (hearts, coins) stay.
+func remove_item(id: StringName) -> void:
+	items.erase(id)
+	if active == id:
+		active = &""
+		active_charge = 0
+	refresh_after_reroll()
+
+
+## Takes a gun out of the build (cheat menu). The starter (slot 0) stays:
+## it's the infinite-ammo fallback.
+func remove_gun(index: int) -> void:
+	if index <= 0 or index >= guns.size():
+		return
+	guns.remove_at(index)
+	if gun_index >= guns.size() or gun_index == index:
+		gun_index = 0
+	elif gun_index > index:
+		gun_index -= 1
+	refresh_after_reroll()
 
 
 ## After the Bone Die swaps every item: recompute stats and synergies.

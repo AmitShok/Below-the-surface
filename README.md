@@ -21,6 +21,7 @@ Open the folder in the Godot Project Manager and press **Run** (F5). The main sc
 | Swap gun | Tab, mouse wheel, 1-9 | LB / RB |
 | Big map | hold M | |
 | Pause | Esc / P | Start |
+| Cheat menu (testing) | F1 or ` | - |
 
 ## Features
 
@@ -144,6 +145,16 @@ Open the folder in the Godot Project Manager and press **Run** (F5). The main sc
 - **Prompts follow you.** The first room's help text switches between keyboard and controller wording, depending on what you touched last, and shows your own bindings. So does the hero-select hint.
 - **Pause screen** listing every player's stats, items and synergies.
 
+## Cheat menu (testing)
+
+Press **F1** (or **`**) in a run. The game pauses while it is open (online, only the host can use it).
+
+- **BUILD:** everything you carry. Click an item, active, gun or trinket to remove it (its stats and synergies go with it). REMOVE ALL wipes back to your starter gun.
+- **ITEMS / GUNS / TRINKETS:** every one, searchable. MODE: SPAWN puts a free stand next to you; MODE: GIVE puts it straight into your build.
+- **MONSTERS:** any monster, as an elite (frenzied, bloated, spectral) and x1/3/5/10. **BOSSES:** any boss, in the room you stand in.
+- **DROPS:** every pickup, chests, random item / gun / trinket stands, a trapdoor.
+- **CHEATS:** toggles that last for the rest of the run: invincible, infinite ammo, no reload, one-hit kills, rapid fire, always crit, super speed, flight, freeze monsters, active always ready. Plus full heal, +1 heart, armor, 99 coins / keys / bombs, refill ammo, charge active, kill room, clear bullets, reveal map, go to boss, next floor, clear build.
+
 ## Co-op (couch and online, up to 4 players)
 
 Both modes follow the same rules:
@@ -219,6 +230,7 @@ Several systems were carried over from Slime-Out: the event bus, settings, the s
 & "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --headless --path . res://tests/path_test.tscn       # monsters path round rock cups, pit lines and L-walls; shots stop on walls, fly over pits
 & "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --headless --path . res://tests/items_test.tscn      # Gunsmith's Die rerolls the held gun, Six-Sided Die rerolls a shop
 & "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --headless --path . res://tests/combo_test.tscn      # Arsenal combos: gun perks, trinket synergies, poison/fear/execute, souls, boomerang, Broken Watch, Mirror Shard
+& "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --headless --path . res://tests/cheat_test.tscn      # cheat menu: give/spawn/remove, monsters, bosses, drops, toggles (invincible, infinite ammo...)
 & "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --path . res://tests/shot.tscn -- scenario=combat floor=3 out=C:/tmp/shot.png
 & "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --path . res://tests/anim_test.tscn -- out=C:/tmp/anim.png   # contact sheet: dodge roll + every reload style
 ```

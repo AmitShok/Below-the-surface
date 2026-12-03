@@ -236,7 +236,8 @@ func _fire(gun: Dictionary, d: Dictionary, echo := false) -> void:
 	Net.shot(state.index, { "origin": origin, "aim": aim_angle, "style": d.bullet, "sound": d.sound, "pitch": float(d.get("pitch", 1.0)), "bullets": volley })
 	if echo:
 		return
-	gun.mag -= 1
+	if not CheatMenu.bottomless:
+		gun.mag -= 1
 	_cooldown = 1.0 / maxf(0.5, float(d.rate) * state.stat(Stats.Stat.FIRE_RATE) * Perks.fire_rate_mult(player))
 	_kick()
 	Events.screen_shake.emit(shake)
@@ -303,7 +304,8 @@ func _finish_reload(gun: Dictionary) -> void:
 		var need := size - int(gun.mag)
 		var take := mini(need, int(gun.ammo))
 		gun.mag += take
-		gun.ammo -= take
+		if not CheatMenu.infinite_ammo:
+			gun.ammo -= take
 	if _anim.active:
 		_anim.finish()
 	reloaded.emit()
@@ -402,7 +404,8 @@ func _fire_lightning(gun: Dictionary, d: Dictionary) -> void:
 			Fx.zap(end)
 		ChainLightning.bolt(origin, end, 0.14, 1.0)
 		bolts.append([origin, end])
-	gun.mag -= 1
+	if not CheatMenu.bottomless:
+		gun.mag -= 1
 	_cooldown = 1.0 / maxf(0.5, float(d.rate) * state.stat(Stats.Stat.FIRE_RATE))
 	_kick()
 	Sound.play(d.sound, origin, 0.8 * float(d.get("pitch", 1.0)))

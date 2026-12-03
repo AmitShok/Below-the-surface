@@ -502,6 +502,8 @@ func take_damage(amount: float, _knock: Vector2, is_crit: bool, source: Node2D) 
 		return
 	if source and source.is_in_group(&"players") and not source.get(&"is_local"):
 		return
+	if CheatMenu.one_hit and source and source.is_in_group(&"players"):
+		amount = maxf(amount, hp + 1.0)
 	_flash.set_shader_parameter(&"flash", 0.9)
 	create_tween().tween_method(func(v: float) -> void: _flash.set_shader_parameter(&"flash", v), 0.9, 0.0, 0.1)
 	DamageNumber.spawn(global_position + Vector2(0, -34), amount, is_crit)

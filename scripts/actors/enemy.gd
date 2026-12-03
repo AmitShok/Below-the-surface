@@ -426,6 +426,8 @@ func take_damage(amount: float, knock: Vector2, is_crit: bool, source: Node2D) -
 		return
 	if source and source.is_in_group(&"players") and not source.get(&"is_local"):
 		return
+	if CheatMenu.one_hit and source and source.is_in_group(&"players"):
+		amount = maxf(amount, hp + 1.0)
 	_hit_feedback(amount, knock, is_crit)
 	if source and source.is_in_group(&"players"):
 		_last_hitter = source

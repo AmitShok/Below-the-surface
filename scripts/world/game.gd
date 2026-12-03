@@ -211,6 +211,9 @@ func _build_view() -> void:
 	add_child(crt_layer)
 	add_child(load("res://scripts/ui/reticle.gd").new())
 	add_child(load("res://scripts/ui/pause_menu.gd").new())
+	var cheats: Node = load("res://scripts/ui/cheat_menu.gd").new()
+	cheats.set(&"game", self)
+	add_child(cheats)
 
 
 ## 2 players side by side, 3-4 in quadrants (1px gap).
