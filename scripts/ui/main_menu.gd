@@ -36,6 +36,7 @@ var _lobby_screen := Control.new()
 var _lobby_row := HBoxContainer.new()
 var _lobby_status: Label
 var _start_button: Button
+var _copy_button: Button
 var _name_edit := LineEdit.new()
 var _ip_edit := LineEdit.new()
 var _online_status: Label
@@ -405,9 +406,9 @@ func _build_online_screen() -> void:
 	_name_edit.text = "Player"
 	box.add_child(_name_edit)
 	box.add_child(Wood.button("HOST A GAME", _host, 168))
-	box.add_child(Wood.label("OR JOIN A HOST'S ADDRESS", 8, Wood.MUTED, HORIZONTAL_ALIGNMENT_LEFT))
-	_style_edit(_ip_edit, "127.0.0.1")
-	_ip_edit.text = "127.0.0.1"
+	box.add_child(Wood.label("OR JOIN WITH A ROOM CODE", 8, Wood.MUTED, HORIZONTAL_ALIGNMENT_LEFT))
+	_style_edit(_ip_edit, "XXXXX-XXXXX")
+	_ip_edit.text = ""
 	box.add_child(_ip_edit)
 	box.add_child(Wood.button("JOIN", _join, 168))
 	_online_status = Wood.label("", 8, Wood.GOLD)
@@ -451,7 +452,7 @@ func _join() -> void:
 	Net.player_name = _name_edit.text.strip_edges() if _name_edit.text.strip_edges() != "" else "Guest"
 	var err := Net.join(_ip_edit.text.strip_edges())
 	if err != OK:
-		_online_status.text = "BAD ADDRESS"
+		_online_status.text = "THAT IS NOT A ROOM CODE"
 		return
 	_online_status.text = "CONNECTING..."
 	_mode = Mode.ONLINE
@@ -478,6 +479,13 @@ func _build_lobby_screen() -> void:
 	_start_button = Wood.button("START RUN", func() -> void: Net.start_run(), 80)
 	_start_button.position = Vector2(298, 200)
 	_lobby_screen.add_child(_start_button)
+	_copy_button = Wood.button("COPY CODE", func() -> void:
+		var code: String = Net.room_code if Net.room_code != "" else Net.lan_code
+		DisplayServer.clipboard_set(code)
+		_lobby_status.text = "COPIED %s - SEND IT TO YOUR FRIENDS" % code
+		Sound.play(&"ui_click"), 80)
+	_copy_button.position = Vector2(152, 200)
+	_lobby_screen.add_child(_copy_button)
 	var leave := Wood.button("LEAVE", func() -> void:
 		Net.leave()
 		_show_screen(_online_screen), 52)
@@ -512,20 +520,18 @@ func _refresh_lobby() -> void:
 		if mine:
 			card.changed.connect(_send_lobby_pick)
 			card.set_meta(&"mine", true)
-	var host_ip := ""
-	for address in IP.get_local_addresses():
-		if address.begins_with("192.168.") or address.begins_with("10.") or address.begins_with("172."):
-			host_ip = address
-			break
 	if Net.mode == Net.Mode.HOST:
-		if Net.external_address != "":
-			_lobby_status.text = "%d/%d PLAYERS   INTERNET: %s   SAME WIFI: %s" % [ids.size(), Net.MAX_PLAYERS, Net.external_address, host_ip if host_ip != "" else "-"]
+		# Room codes: the internet one once the router opened, else the Wi-Fi one.
+		if Net.room_code != "":
+			_lobby_status.text = "%d/%d PLAYERS   ROOM CODE %s   (SAME WIFI %s)" % [ids.size(), Net.MAX_PLAYERS, Net.room_code, Net.lan_code]
 		else:
-			_lobby_status.text = "%d/%d PLAYERS - FRIENDS JOIN AT %s (SAME WIFI)" % [ids.size(), Net.MAX_PLAYERS, host_ip if host_ip != "" else "YOUR IP"]
+			_lobby_status.text = "%d/%d PLAYERS   WIFI CODE %s   (OR VPN)" % [ids.size(), Net.MAX_PLAYERS, Net.lan_code]
 		_start_button.visible = true
+		_copy_button.visible = true
 	else:
 		_lobby_status.text = "%d/%d PLAYERS - WAITING FOR THE HOST" % [ids.size(), Net.MAX_PLAYERS]
 		_start_button.visible = false
+		_copy_button.visible = false
 
 
 func _my_lobby_card() -> HeroCard:

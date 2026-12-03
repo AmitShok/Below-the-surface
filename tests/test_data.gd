@@ -19,6 +19,7 @@ func _ready() -> void:
 	_test_save_roundtrip()
 	_test_descent()
 	_test_daily_and_history()
+	_test_room_codes()
 	print("TEST RESULT: %s (%d failures)" % ["PASS" if _fails == 0 else "FAIL", _fails])
 	Sound.quit_game(1 if _fails > 0 else 0)
 
@@ -252,3 +253,14 @@ func _test_daily_and_history() -> void:
 	_check(Profile.daily_best(Run.daily_date()) == Run.score(), "daily best is recorded")
 	Run.start_new([&"ninja"], 5)
 	_check(not Run.daily, "a normal run is not daily")
+
+
+func _test_room_codes() -> void:
+	var code := Net.encode("203.0.113.45", 7777)
+	_check(code.length() == 11 and code[5] == "-", "room code looks like XXXXX-XXXXX (%s)" % code)
+	_check(Net.decode(code) == ["203.0.113.45", 7777], "room code decodes back")
+	_check(Net.decode(code.to_lower().replace("-", " ")) == ["203.0.113.45", 7777], "codes forgive case and spaces")
+	_check(Net.decode(Net.encode("10.0.0.1", 7777).replace("1", "I")) == ["10.0.0.1", 7777], "codes forgive I for 1")
+	_check(Net.decode("192.168.1.20") == ["192.168.1.20", Net.DEFAULT_PORT], "a plain IP still works")
+	_check(Net.decode("192.168.1.20:7801") == ["192.168.1.20", 7801], "ip:port still works")
+	_check(Net.decode("HELLO") == [], "nonsense is rejected")

@@ -129,7 +129,8 @@ func _neighbour_of_type(map: FloorMap, cell: Vector2i, type: String) -> Vector2i
 func _client(port: int) -> void:
 	Net.player_name = "Client"
 	await get_tree().create_timer(0.8).timeout
-	_check(Net.join("127.0.0.1", port) == OK, "connecting")
+	# Join with a room code, like a friend would.
+	_check(Net.join(Net.encode("127.0.0.1", port)) == OK, "connecting with a room code")
 	_check(await _wait_until(func() -> bool: return Net.lobby.size() == 2, 15.0), "lobby received")
 	Net.set_character(&"hunter")
 	_check(await _wait_until(func() -> bool: return _game() != null, 25.0), "run started (client)")

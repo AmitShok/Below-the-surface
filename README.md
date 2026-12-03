@@ -164,8 +164,9 @@ Both modes follow the same rules:
 
 **Online co-op** (main menu, then ONLINE CO-OP):
 
-- One player hosts (UDP port **7777**) and the others join with the host's address. The lobby shows the host's LAN address.
-- On the same network that just works. For the internet, the host's game asks the router to open UDP port 7777 by itself (UPnP), so on most home routers nothing needs setting up. The lobby then shows the internet address to give to friends. If the router has UPnP turned off, the host has to forward UDP port 7777 by hand.
+- One player hosts (UDP port **7777**) and gets a **room code** like `7KQ2M-9XA4B`. COPY CODE puts it on the clipboard to send to friends, who type it into the JOIN box. The code packs the host's address and port, borrowed from Hide iT. It forgives lower case, spaces and O/I/L typos, and a plain IP or `ip:port` still works.
+- For the internet, the host's game asks the router to open UDP port 7777 by itself (UPnP), so on most home routers nothing needs setting up. The lobby then shows the internet ROOM CODE, with the SAME WIFI code next to it.
+- If the router can't be opened, the lobby shows a WIFI CODE instead. It works for friends on the same network, or over the internet through a VPN such as Tailscale or ZeroTier, which makes the computers look like they share a network. Otherwise the host can forward UDP port 7777 by hand.
 - Everyone picks a hero in the lobby, then the host presses START RUN. Online runs are not saved.
 - **How sync works:**
   - **The host owns the shared world:** room fights, enemy AI and HP, enemy bullets, pickups, item stands, chests, rerolls and floor flow.

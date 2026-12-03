@@ -20,6 +20,8 @@ signal disconnected(reason: String)
 enum Mode { OFFLINE, HOST, CLIENT }
 
 const DEFAULT_PORT := 7777
+## Room codes: Crockford base 32 (no I, L, O or U to misread).
+const CODE_ALPHABET := "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 const MAX_PLAYERS := 4
 const SNAPSHOT_RATE := 20.0
 
@@ -75,14 +77,22 @@ func host(port := DEFAULT_PORT) -> Error:
 	multiplayer.multiplayer_peer = peer
 	mode = Mode.HOST
 	lobby = { 1: { "name": player_name, "character": "ninja", "ready": true } }
+	lan_code = encode(lan_ip(), port)
+	room_code = ""
 	lobby_changed.emit()
 	_open_router_port(port)
 	return OK
 
 
 func join(address: String, port := DEFAULT_PORT) -> Error:
+	# A room code, or a plain "ip" / "ip:port".
+	var target := decode(address)
+	if target.is_empty():
+		return ERR_INVALID_PARAMETER
 	var peer := ENetMultiplayerPeer.new()
-	var err := peer.create_client(address, port)
+	# A bare IP uses the port asked for; a code or "ip:port" carries its own.
+	var target_port: int = port if address.count(".") == 3 and not address.contains(":") else int(target[1])
+	var err := peer.create_client(String(target[0]), target_port)
 	if err != OK:
 		return err
 	multiplayer.multiplayer_peer = peer
@@ -376,11 +386,14 @@ func _upnp_finished(address: String) -> void:
 		_upnp_thread.wait_to_finish()
 		_upnp_thread = null
 	external_address = address
+	room_code = encode(address, _mapped_port) if address != "" else ""
 	router_port_result.emit(address)
 	lobby_changed.emit()
 
 
 func _close_router_port() -> void:
+	room_code = ""
+	lan_code = ""
 	if _upnp and _mapped_port > 0:
 		_upnp.delete_port_mapping(_mapped_port, "UDP")
 	_upnp = null
@@ -393,3 +406,61 @@ func _exit_tree() -> void:
 		_upnp_thread.wait_to_finish()
 		_upnp_thread = null
 	_close_router_port()
+
+
+# --- Room codes (from Hide iT) --------------------------------------------------------
+# An IPv4 address and port packed into 10 characters (XXXXX-XXXXX), so the
+# host sends a short code instead of an address. room_code works over the
+# internet (once UPnP opened the router); lan_code works on the same Wi-Fi,
+# or across the internet through a VPN such as Tailscale or ZeroTier.
+
+var room_code := ""
+var lan_code := ""
+
+
+static func encode(ip: String, port: int) -> String:
+	var parts := ip.split(".")
+	if parts.size() != 4:
+		return ""
+	var value := 0
+	for p in parts:
+		value = (value << 8) | (int(p) & 255)
+	value = (value << 16) | (port & 65535)
+	var text := ""
+	for i in 10:
+		text = CODE_ALPHABET[value & 31] + text
+		value >>= 5
+	return text.substr(0, 5) + "-" + text.substr(5)
+
+
+## A room code, or "ip" / "ip:port". Returns [ip, port], or [] if neither.
+static func decode(code: String) -> Array:
+	var clean := code.strip_edges().to_upper()
+	if clean.count(".") == 3:
+		var bits := clean.split(":")
+		return [bits[0], int(bits[1]) if bits.size() > 1 else DEFAULT_PORT]
+	if clean == "LOCALHOST":
+		return ["127.0.0.1", DEFAULT_PORT]
+	clean = clean.replace("-", "").replace(" ", "").replace("O", "0").replace("I", "1").replace("L", "1")
+	if clean.length() != 10:
+		return []
+	var value := 0
+	for ch in clean:
+		var digit := CODE_ALPHABET.find(ch)
+		if digit < 0:
+			return []
+		value = (value << 5) | digit
+	var port := value & 65535
+	value >>= 16
+	return ["%d.%d.%d.%d" % [(value >> 24) & 255, (value >> 16) & 255, (value >> 8) & 255, value & 255], port]
+
+
+## This machine's address on the local network.
+static func lan_ip() -> String:
+	for address in IP.get_local_addresses():
+		if address.count(".") == 3 and (address.begins_with("192.168.") or address.begins_with("10.") or address.begins_with("172.")):
+			return address
+	for address in IP.get_local_addresses():
+		if address.count(".") == 3 and not address.begins_with("127.") and not address.begins_with("169.254"):
+			return address
+	return "127.0.0.1"
