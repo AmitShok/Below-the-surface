@@ -70,7 +70,7 @@ func _test_enemies() -> void:
 	for id in EnemyDB.ENEMIES:
 		var def: Dictionary = EnemyDB.ENEMIES[id]
 		_check(ResourceLoader.exists(def.sheet), "enemy sheet %s" % id)
-		_check(def.brain in ["chaser", "hopper", "flyer", "turret", "gunner", "charger", "burrower", "spinner"], "enemy brain %s" % id)
+		_check(def.brain in ["chaser", "hopper", "flyer", "turret", "gunner", "charger", "burrower", "spinner", "exploder", "warden", "stalker"], "enemy brain %s" % id)
 	for floor_number in range(1, FloorThemes.FLOOR_COUNT + 1):
 		_check(not EnemyDB.pool(floor_number).is_empty(), "enemy pool floor %d" % floor_number)
 	for pool in EnemyDB.BOSS_POOLS:

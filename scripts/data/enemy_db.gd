@@ -9,6 +9,7 @@ extends RefCounted
 ## HP is multiplied per floor in Enemy.setup().
 
 const M := "res://assets/ninja/monsters/"
+const X := "res://assets/art/monsters/"
 
 const ENEMIES := {
 	&"slime": { "name": "Slime", "sheet": M + "slime.png", "hp": 14.0, "speed": 34.0, "brain": "hopper", "attack": "none", "cost": 1, "min_floor": 1 },
@@ -27,6 +28,12 @@ const ENEMIES := {
 	&"beast": { "name": "Brute", "sheet": M + "beast.png", "hp": 60.0, "speed": 30.0, "brain": "charger", "attack": "none", "cost": 5, "min_floor": 3, "big": true },
 	&"mole": { "name": "Mole", "sheet": M + "mole.png", "hp": 30.0, "speed": 0.0, "brain": "burrower", "attack": "ring", "cooldown": 2.6, "bullets": 8, "cost": 4, "min_floor": 4 },
 	&"larva": { "name": "Larva", "sheet": M + "larva.png", "hp": 26.0, "speed": 22.0, "brain": "chaser", "attack": "none", "cost": 3, "min_floor": 2, "spawn_on_death": &"bat" },
+	# Our own monsters (art_src/tools/build_enemies.lua).
+	&"bloater": { "name": "Bloater", "sheet": X + "bloater.png", "hp": 24.0, "speed": 28.0, "brain": "exploder", "attack": "none", "cost": 2, "min_floor": 2, "death_ring": 12 },
+	&"crawler": { "name": "Crawler", "sheet": X + "crawler.png", "hp": 18.0, "speed": 62.0, "brain": "chaser", "attack": "none", "cost": 2, "min_floor": 3, "spawn_on_death": &"crawlet" },
+	&"crawlet": { "name": "Crawlet", "sheet": X + "crawler.png", "hp": 6.0, "speed": 74.0, "brain": "chaser", "attack": "none", "cost": 1, "min_floor": 99, "scale": 0.7 },
+	&"warden": { "name": "Warden", "sheet": X + "warden.png", "hp": 30.0, "speed": 34.0, "brain": "warden", "attack": "homing", "cooldown": 3.6, "cost": 4, "min_floor": 4, "flying": true },
+	&"stalker": { "name": "Stalker", "sheet": X + "stalker.png", "hp": 26.0, "speed": 48.0, "brain": "stalker", "attack": "none", "cost": 3, "min_floor": 5 },
 }
 
 ## Bosses. Each floor has a pool; the floor seed picks one (so co-op machines

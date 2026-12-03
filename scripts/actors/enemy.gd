@@ -81,8 +81,7 @@ func _ready() -> void:
 	_sprite.offset = Vector2(0, -8 - (4 if flying else 0))
 	_flash.shader = HIT_FLASH
 	_sprite.material = _flash
-	if def.get("big", false):
-		_body.scale = Vector2.ONE * 1.25
+	_body.scale = Vector2.ONE * _base_scale()
 	var sheet: Texture2D = load(def.sheet)
 	for dir in 4:
 		var list: Array[Texture2D] = []
@@ -99,7 +98,7 @@ func _ready() -> void:
 		_sprite.modulate = Color(1, 1, 1, 0.75)
 	# Spawn: rise out of a puff.
 	_body.scale = Vector2(0.2, 1.6) * _body.scale
-	var target := Vector2.ONE * (1.25 if def.get("big", false) else 1.0)
+	var target := Vector2.ONE * _base_scale()
 	create_tween().tween_property(_body, "scale", target, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	Fx.puff(global_position + Vector2(0, -6), Color(0.25, 0.18, 0.2, 0.8))
 	Fx.summon_ring(global_position, ACTIVATE_DELAY)
@@ -214,6 +213,13 @@ func _think(player: Node2D, delta: float) -> Vector2:
 			return _charger(player, dir, delta)
 		"burrower":
 			return _burrower(player, delta)
+		"exploder":
+			return _exploder(player, to_player, delta)
+		"warden":
+			return _warden(player, to_player, dir)
+		"stalker":
+			_stalk(to_player.length())
+			return _steer(dir)
 	return Vector2.ZERO
 
 
@@ -365,6 +371,12 @@ func _puppet_tick(delta: float) -> void:
 	velocity = (global_position - before) / maxf(delta, 0.001)
 	_body.visible = _state != "buried"
 	_facing = _net_facing
+	if String(def.get("brain", "")) == "stalker":
+		var near := INF
+		for node in get_tree().get_nodes_in_group(&"players"):
+			if node.get(&"is_local"):
+				near = minf(near, (node as Node2D).global_position.distance_to(global_position))
+		_stalk(near)
 	_animate(Vector2.ZERO)
 	_contact_all()
 
@@ -394,6 +406,9 @@ func take_damage(amount: float, knock: Vector2, is_crit: bool, source: Node2D) -
 func apply_damage(amount: float, _is_crit: bool, source: Node2D) -> void:
 	if _dead:
 		return
+	# A nearby Warden soaks most of the hit.
+	if is_shielded():
+		amount *= 0.35
 	hp -= amount
 	if hp <= 0.0:
 		_die(source)
@@ -456,6 +471,8 @@ func _tick_status(delta: float) -> void:
 		if hp <= 0.0:
 			_die(null)
 			return
+	if is_shielded():
+		tint *= Color(0.85, 0.7, 1.5)
 	if def.get("ghost", false):
 		tint.a = 0.75
 	_sprite.self_modulate = tint
@@ -523,8 +540,75 @@ func _animate(move: Vector2) -> void:
 
 
 func _squash(amount: Vector2) -> void:
-	var base := Vector2.ONE * (1.25 if def.get("big", false) else 1.0)
+	var base := Vector2.ONE * _base_scale()
 	_body.scale = amount * base
 	create_tween().tween_property(_body, "scale", base, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
+
+
+func _base_scale() -> float:
+	return float(def.get("scale", 1.25 if def.get("big", false) else 1.0))
+
+
+# --- Newer behaviours -----------------------------------------------------------------
+
+## Bloater: waddles at you; close up it swells for a moment, then bursts
+## into a ring of bullets (its death_ring) and a shower of gore.
+func _exploder(_player: Node2D, to_player: Vector2, delta: float) -> Vector2:
+	if _state == "swell":
+		_state_timer -= delta
+		_body.scale = Vector2.ONE * _base_scale() * (1.0 + (0.7 - _state_timer) * 0.6)
+		_flash.set_shader_parameter(&"flash", 0.5 + 0.5 * sin(_anim_time * 40.0))
+		if _state_timer <= 0.0:
+			Blood.burst(global_position, Vector2.ZERO, room, true)
+			hp = 0.0
+			_die(null)
+		return Vector2.ZERO
+	if to_player.length() < 26.0:
+		_state = "swell"
+		_state_timer = 0.7
+		Sound.play(&"enemy_alert", global_position, 1.4)
+		return Vector2.ZERO
+	return _steer(to_player.normalized())
+
+
+## Warden: hangs back behind the other monsters, shielding them (they take
+## far less damage near it) and sending slow homing lights at you.
+func _warden(player: Node2D, to_player: Vector2, dir: Vector2) -> Vector2:
+	_maybe_attack(player)
+	var dist := to_player.length()
+	if dist < 90.0:
+		return -dir
+	# Drift towards the middle of its allies.
+	var sum := Vector2.ZERO
+	var count := 0
+	for node in get_tree().get_nodes_in_group(&"enemies"):
+		if node != self and node is Enemy and (node as Enemy).room == room:
+			sum += (node as Node2D).global_position
+			count += 1
+	if count > 0:
+		var to_allies := sum / count - global_position
+		if to_allies.length() > 30.0:
+			return to_allies.normalized() * 0.7
+	return dir.orthogonal() * 0.4
+
+
+## Stalker: almost invisible in the dark until it is close.
+func _stalk(distance: float) -> void:
+	var alpha := clampf((110.0 - distance) / 70.0, 0.06, 1.0)
+	_body.modulate.a = alpha
+	if distance < 50.0 and randf() < 0.01:
+		Sound.play(&"creak", global_position)
+
+
+## True when a living Warden (other than this enemy) is close enough to
+## shield it.
+func is_shielded() -> bool:
+	if def.get("brain", "") == "warden":
+		return false
+	for node in get_tree().get_nodes_in_group(&"enemies"):
+		if node is Enemy and node != self and String((node as Enemy).def.get("brain", "")) == "warden" and not (node as Enemy)._dead:
+			if (node as Node2D).global_position.distance_to(global_position) < 70.0:
+				return true
+	return false
