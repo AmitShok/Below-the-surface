@@ -24,7 +24,7 @@ Open the folder in the Godot Project Manager and press **Run** (F5). The main sc
 
 ## Features
 
-- **Procedural floors.** Isaac-style growth on a 9x9 grid. Every floor has a start room, combat rooms, a treasure room, a shop and a boss room, plus a hidden secret room you blow open with a bomb. A floor has 10 to 18 rooms and gets bigger as you go deeper. 18 combat layouts (rocks, stone blocks, pits, spikes, crates) are randomly mirrored. Every run gets a new random seed, so the layout, rooms and loot are different each time.
+- **Procedural floors.** Isaac-style growth on a 9x9 grid. Every floor has a start room, combat rooms, a treasure room, a shop and a boss room, plus a hidden secret room you blow open with a bomb. A floor has 10 to 18 rooms and gets bigger as you go deeper. 50 combat layouts (rocks, stone blocks, pits, spikes, crates) are randomly mirrored. Every run gets a new random seed, so the layout, rooms and loot are different each time.
 - **Floor omens.** Each floor may roll a curse or a blessing from the run seed, so co-op machines agree on it. The omen shows under the floor title.
   - Curse of Darkness: your light shrinks.
   - Curse of the Unknown: no map.
@@ -32,7 +32,7 @@ Open the folder in the Godot Project Manager and press **Run** (F5). The main sc
   - Blessing of Plenty: more room loot.
   - Blessing of Greed: cheaper shops.
 - **Room flow.** Doors lock until a room is cleared. Clearing a room charges active items and may drop a reward (coins, hearts, keys, bombs, ammo, armor, chests). The shop and later treasure rooms need a key. The camera frames one room at a time (zoom 3) and glides between rooms.
-- **4 floors of rising dread.** It is uneasy from the first room and terrifying by the last. A dread director (`scripts/world/horror.gd`) reads each floor's settings from `scripts/data/floor_themes.gd`.
+- **7 floors of rising dread.** It is uneasy from the first room and terrifying by the last. A dread director (`scripts/world/horror.gd`) reads each floor's settings from `scripts/data/floor_themes.gd`.
 
   | Floor | Name | What changes |
   |---|---|---|
@@ -40,14 +40,25 @@ Open the folder in the Godot Project Manager and press **Run** (F5). The main sc
   | 2 | The Catacombs | Darker, film grain, colour fringing, shadow figures that vanish when you look at them, short blackouts |
   | 3 | The Drowned Temple | Teal gloom, a heartbeat, warnings scrawled in blood ("TURN BACK"), detuned music, flickering light, something behind you after a blackout |
   | 4 | The Red Below | Near-black red, a tiny light circle, up to 5 pairs of eyes, figures that creep closer, tremors, screen tearing, constant whispers and a low drone |
+  | 5 | The Rot Gardens | Sickly green rot, up to 6 pairs of eyes, heavier distortion, more figures |
+  | 6 | The Flesh Halls | Walls of raw flesh, a blood-red cast, a racing heartbeat, more blood everywhere |
+  | 7 | The Abyss | Almost no light, up to 8 pairs of eyes, blackouts every few seconds of calm, the deepest detuned music |
 
   Blackouts never happen mid-fight. The heartbeat speeds up at low health. Eyes close and back away when you get near. The heartbeat, sting, creak and drone sounds are synthesised at startup.
 
-- **Bosses**, each with bullet-hell patterns and an enraged phase 2:
-  - Gloop, the Hungry: hops, shockwave rings, spawns slimes
-  - The Hollow Wraith: spirals, fans, teleports with homing orbs
-  - Akaoni, Red Blade: dashes, sword waves, bullet walls
-  - The Eye Below: aimed streams, double spirals, rings, summons
+- **10 bosses**, each with bullet-hell patterns and an enraged phase 2. Each floor has a pool of 2-3 bosses and the floor seed picks one, so co-op machines agree and runs differ. Floor 7 always ends with The Maw. Bosses carry a dim red light so they show on the darkest floors.
+  - Gloop, the Hungry (floor 1): hops, shockwave rings, spawns slimes
+  - The Brood Mother (floors 1-2): skitters around laying bullet trails, lays eggs that hatch into bursts (and spiders when enraged), webs of slow orbs
+  - The Hollow Wraith (floors 2, 6): spirals, fans, teleports with homing orbs
+  - The Bone Colossus (floors 2-3): ground slams, bone fans, bones raining from the ceiling, summons skulls
+  - The Drowned One (floors 3-4): curling tentacle spirals, slowly accelerating ink rings, dives and resurfaces next to you
+  - Akaoni, Red Blade (floors 3-4): dashes, sword waves, bullet walls
+  - The Eye Below (floors 4-5): aimed streams, double spirals, rings, summons
+  - The Amalgam (floors 5-6): heartbeat rings, gore spew, crawls towards you spinning bullets, splits off larvae and brutes
+  - The Hanged (floors 5-6): swings across the room dropping a bullet curtain, homing whispers, vanishes and drops right above you
+  - The Maw (floor 7): vomits fire cones, inhales and drags you towards its teeth while rings close in, walls of teeth from both sides, spits monsters
+
+  The six new bosses are drawn by `art_src/tools/build_bosses.lua`, a small pixel-art generator (filled shapes, top-lit shading, 1px outlines) that matches the Ninja Adventure density.
 - **16 monsters** (Ninja Adventure) across 8 behaviours: chaser, hopper, flyer, turret, gunner, charger, burrower, spinner. Their attacks are aimed shots, spreads, rings, bursts, spirals and homing orbs. HP scales with depth.
 - **51 items** in quality tiers 0 to 4 (Junk, Common, Rare, Epic, Legendary). Rarer tiers roll much less often. On floor 1 a treasure room gives a Legendary item about 3% of the time and an Epic one about 11%, and the odds rise a little each floor. They cover stat ups, burn, freeze, chain lightning, homing, piercing, bouncing, splitting, explosive shots, orbiting shuriken, spirit familiars, flight, caltrops and HP/armor. There are 4 active items: a reroll die, Pan Flute, Book of Blanks and a D20. Stats stack with the Slime-Out rule: `final = (base + sum flat) * (1 + sum percent)`.
 - **14 trinkets** (hand-drawn charms) with small, quirky effects. You carry one at a time, and picking up another drops the old one. They come from chests, rocks, room rewards and half of all shops, and show next to your counters. Some examples:
@@ -155,7 +166,7 @@ Several systems were carried over from Slime-Out: the event bus, settings, the s
 ```powershell
 & "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --headless --path . res://tests/check_scripts.tscn   # every script compiles
 & "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --headless --path . res://tests/test_data.tscn       # data, layouts, 800 generated floors, saves
-& "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --headless --path . res://tests/smoke_run.tscn       # a bot plays all 4 floors to victory
+& "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --headless --path . res://tests/smoke_run.tscn       # a bot plays all 7 floors to victory
 & "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --headless --path . res://tests/couch_test.tscn      # 2 local players: split-screen, shared rooms, boss gate
 & "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --path . res://tests/shot.tscn -- scenario=combat floor=3 out=C:/tmp/shot.png
 & "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --path . res://tests/anim_test.tscn -- out=C:/tmp/anim.png   # contact sheet: dodge roll + every reload style
@@ -182,7 +193,7 @@ Both should print `NET RESULT ...: PASS` and the same `FLOOR SIG`. The test chec
 - Host-owned pickups granted to the client.
 - The boss gate, and descending to floor 2 together.
 
-Screenshot scenarios: `menu`, `select`, `couch`, `online`, `start`, `combat`, `boss`, `shop`, `treasure`, `split` (2 couch players in different rooms), `near` (next to a special room, `kind=treasure`), `pause`, `codex` (`tab=0..3`), `padmenu` (gamepad A on the title menu), `padoptions` (drive the options screen with a pad) and `end` (`players=`, `won=1`). Optional parameters are `floor=`, `hero=`, `players=`, `items=a,b`, `guns=a,b`, `wait=`, `fire=`, `build=1` (hold the build viewer), `scare=1` (spawn eyes and a shadow figure), `bleed=` (hit and kill enemies to show gore), `litter=1` (leave loot behind and open the map), `banner=1` and `trinket=id`. Tests use a blank in-memory profile, so they never touch your real progress.
+Screenshot scenarios: `menu`, `select`, `couch`, `online`, `start`, `combat`, `boss`, `shop`, `treasure`, `split` (2 couch players in different rooms), `near` (next to a special room, `kind=treasure`), `pause`, `codex` (`tab=0..3`), `padmenu` (gamepad A on the title menu), `padoptions` (drive the options screen with a pad) and `end` (`players=`, `won=1`). Optional parameters are `floor=`, `hero=`, `players=`, `items=a,b`, `guns=a,b`, `wait=`, `fire=`, `build=1` (hold the build viewer), `scare=1` (spawn eyes and a shadow figure), `bleed=` (hit and kill enemies to show gore), `litter=1` (leave loot behind and open the map), `banner=1` and `trinket=id` and `boss=id` (force a boss, e.g. `scenario=boss boss=the_maw floor=7`). Tests use a blank in-memory profile, so they never touch your real progress.
 
 ## Rebuilding art
 

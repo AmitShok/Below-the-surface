@@ -124,7 +124,7 @@ func _clear_room(room: Node2D) -> void:
 			if node.get(&"room") == room:
 				alive += 1
 				if node.call(&"can_be_hit"):
-					node.call(&"take_damage", 60.0, Vector2.ZERO, false, null)
+					node.call(&"take_damage", maxf(60.0, float(node.get(&"max_hp")) / 12.0), Vector2.ZERO, false, null)
 		if alive == 0 and not room.get(&"combat"):
 			return
 		await _frames(15)
