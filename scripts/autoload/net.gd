@@ -160,13 +160,14 @@ func start_run() -> void:
 	var entries := []
 	for id in ids:
 		entries.append({ "character": lobby[id].character, "peer": id, "name": lobby[id].name })
-	_start.rpc(randi(), entries, Profile.locked_ids())
+	_start.rpc(randi(), entries, Profile.locked_ids(), Run.descent)
 
 
 @rpc("authority", "call_local", "reliable")
-func _start(seed_value: int, entries: Array, locked: Array = []) -> void:
+func _start(seed_value: int, entries: Array, locked: Array = [], descent := 0) -> void:
 	_queue.clear()
 	Run.delete_save()
+	Run.descent = descent
 	Run.start_new(entries, seed_value, locked)
 	SceneFader.change_scene("res://scenes/game.tscn", 0.6)
 

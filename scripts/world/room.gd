@@ -413,7 +413,7 @@ func _spawn_wave(bonus: int) -> void:
 		budget -= cost
 		picks.append(id)
 	# Elites: rarer early, common deep down.
-	var elite_chance := 0.045 + 0.025 * floor_number
+	var elite_chance := (0.045 + 0.025 * floor_number) * (2.0 if Run.has_descent(4) else 1.0)
 	for i in picks.size():
 		var spot: Vector2 = spots[i % spots.size()] + Vector2(_rng.randf_range(-3, 3), _rng.randf_range(-3, 3))
 		var elite := ""
@@ -576,6 +576,9 @@ func _room_reward() -> void:
 	if randf() > 0.55 + luck * 0.05 + (0.25 if Run.omen() == "plenty" else 0.0):
 		return
 	var table := [["coin", 26], ["coin5", 6], ["heart_half", 10], ["heart", 6], ["key", 12], ["bomb", 12], ["ammo", 18], ["armor", 4], ["chest", 7], ["locked_chest", 4], ["trinket", 3]]
+	# Descent 3 (Famine): rooms never give hearts.
+	if Run.has_descent(3):
+		table = table.filter(func(entry: Array) -> bool: return not String(entry[0]).begins_with("heart"))
 	var total := 0
 	for entry in table:
 		total += entry[1]

@@ -186,6 +186,8 @@ static func grant(player: Node2D, type: String, id: StringName, cost: int, icon:
 	var state: PlayerState = player.get(&"state")
 	if cost > 0:
 		cost = ceili(cost * (1.0 - maxf(state.stat(Stats.Stat.SHOP_DISCOUNT), 0.3 if Run.omen() == "greed" else 0.0)))
+		if Run.has_descent(7):
+			cost = ceili(cost * 1.3)
 		state.coins = maxi(0, state.coins - cost)
 		Profile.add("purchases")
 		Sound.play(&"buy", player.global_position)
@@ -227,4 +229,4 @@ func effective_price() -> int:
 	for node in get_tree().get_nodes_in_group(&"players"):
 		if node.get(&"is_local"):
 			discount = maxf(discount, (node.get(&"state") as PlayerState).stat(Stats.Stat.SHOP_DISCOUNT))
-	return ceili(price * (1.0 - discount))
+	return ceili(price * (1.0 - discount) * (1.3 if Run.has_descent(7) else 1.0))

@@ -66,6 +66,8 @@ func setup(enemy_id: StringName, owner_room: Node2D, floor_value: int) -> void:
 		max_hp *= 1.3
 	if elite != "":
 		max_hp *= float(ELITES[elite].hp)
+	if Run.has_descent(1):
+		max_hp *= 1.25
 	hp = max_hp
 
 

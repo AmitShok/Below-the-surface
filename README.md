@@ -108,6 +108,18 @@ Open the folder in the Godot Project Manager and press **Run** (F5). The main sc
 - **Isaac touches.** Half-heart health, coins/bombs/keys, pedestal item banners with quality colours, a pickup pose, a minimap with room icons and markers for items, chests and pickups left behind in visited rooms (hold M for the full map), icons over the doors of treasure, shop, boss and secret rooms, rocks you can bomb, and shops.
 - **4 heroes** (Ninja Adventure): Kaze the Ninja, Tetsu the Samurai, Rin the Hunter and Hiko the Sorcerer, each with their own hearts, starting gun and perk.
 - **Floor-start save.** Quitting mid-floor and pressing Continue rebuilds the same floor from its seed with the inventory you had when you arrived.
+- **Descent levels** (difficulty after your first win). Winning a run unlocks Descent 1, and winning at a level unlocks the next, up to 8. Pick the level on the hero-select screen with W/S or the d-pad (or click it). Each level adds its rule on top of all the ones below:
+  1. Hard: monsters and bosses have 25% more HP.
+  2. Swift Death: enemy bullets fly 15% faster.
+  3. Famine: rooms never reward hearts.
+  4. The Strong: elite monsters are twice as common.
+  5. Wrath: bosses become enraged at 75% HP.
+  6. Frail: you start with one heart less.
+  7. Toll: shops charge 30% more.
+  8. Doom: every floor is cursed.
+
+  Online runs use the host's level. The end screen shows the level, and a win announces the next one unlocking.
+- **Sound.** Every gun has its own pitch, so guns that share a sound type still sound different. Gore has its own synthesised sounds: a wet squelch for every death, splats as chunks land, and bones cracking.
 - **Juice.** Screen shake with spring kick, hit-stop, hit flash, squash and stretch, dust, casings, muzzle flares and muzzle light, HDR glow, a CRT filter, damage numbers, an iris scene wipe and a low-health pulse. Also:
   - Kill combos build a counter with callouts and coin bursts.
   - Clearing a room gives slow-mo, a camera punch and a flash, plus a FLAWLESS bonus if nobody was hit.
@@ -214,7 +226,21 @@ Both should print `NET RESULT ...: PASS` and the same `FLOOR SIG`. The test chec
 - Host-owned pickups granted to the client.
 - The boss gate, and descending to floor 2 together.
 
-Screenshot scenarios: `menu`, `select`, `couch`, `online`, `start`, `combat`, `boss`, `shop`, `treasure`, `split` (2 couch players in different rooms), `near` (next to a special room, `kind=treasure`), `pause`, `codex` (`tab=0..3`), `padmenu` (gamepad A on the title menu), `padoptions` (drive the options screen with a pad) and `end` (`players=`, `won=1`). Optional parameters are `floor=`, `hero=`, `players=`, `items=a,b`, `guns=a,b`, `wait=`, `fire=`, `build=1` (hold the build viewer), `scare=1` (spawn eyes and a shadow figure), `bleed=` (hit and kill enemies to show gore), `litter=1` (leave loot behind and open the map), `banner=1` and `trinket=id`, `spawn=skull,bloater:frenzied` (spawn monsters, `:elite`), `kind=` with `scenario=room` (enter a challenge / curse / sacrifice room), `offer=frames` (stand on the altar), `active=id` (use an active and print what it did), `lit=1` (full light, no dread, for inspecting art), `corrupt=0..1` (force monster corruption), `killboss=frames` (kill the boss and capture its death scene) and `boss=id` (force a boss, e.g. `scenario=boss boss=the_maw floor=7`). Tests use a blank in-memory profile, so they never touch your real progress.
+Screenshot scenarios: `menu`, `select`, `couch`, `online`, `start`, `combat`, `boss`, `shop`, `treasure`, `split` (2 couch players in different rooms), `near` (next to a special room, `kind=treasure`), `pause`, `codex` (`tab=0..3`), `padmenu` (gamepad A on the title menu), `padoptions` (drive the options screen with a pad) and `end` (`players=`, `won=1`). Optional parameters are `floor=`, `hero=`, `players=`, `items=a,b`, `guns=a,b`, `wait=`, `fire=`, `build=1` (hold the build viewer), `scare=1` (spawn eyes and a shadow figure), `bleed=` (hit and kill enemies to show gore), `litter=1` (leave loot behind and open the map), `banner=1` and `trinket=id`, `spawn=skull,bloater:frenzied` (spawn monsters, `:elite`), `kind=` with `scenario=room` (enter a challenge / curse / sacrifice room), `offer=frames` (stand on the altar), `active=id` (use an active and print what it did), `lit=1` (full light, no dread, for inspecting art), `corrupt=0..1` (force monster corruption), `killboss=frames` (kill the boss and capture its death scene) and `boss=id` (force a boss, e.g. `scenario=boss boss=the_maw floor=7`). Tests use a blank in-memory profile, so they never touch your real progress. `scenario=select descent=3` shows the Descent selector.
+
+**Balance report** - compares the game's numbers and flags outliers, writing `docs/balance.md`:
+
+```powershell
+& "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --headless --path . -s res://tests/balance_report.gd
+```
+
+It covers:
+- Guns, on sustained damage per second (reloads included) within their rarity tier.
+- Passive items, on a stat-value score within their tier.
+- Each floor, on how long its rooms and bosses take to kill with a modelled build.
+- Rarity odds, measured from 10,000 rolls per floor.
+
+It finds numbers that are far off, not whether a run is fun, so playtesting still decides the rest.
 
 ## Rebuilding art
 

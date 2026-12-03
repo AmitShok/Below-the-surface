@@ -51,6 +51,8 @@ func _ready() -> void:
 	for state in Run.players:
 		kills += state.kills
 	var sub := Wood.label("FLOOR %d: %s    %d:%02d    %d KILLS" % [Run.floor_number, String(FloorThemes.get_theme(Run.floor_number).name).to_upper(), minutes, seconds, kills], 8, Wood.MUTED)
+	if Run.descent > 0:
+		sub.text = DescentDB.level_name(Run.descent) + "    " + sub.text
 	_root.add_child(sub)
 	sub.position = origin + Vector2(0, 38)
 	sub.size = Vector2(384, 10)
@@ -65,8 +67,10 @@ func _ready() -> void:
 		_root.add_child(card)
 		_cards.append(card)
 
-	# Unlocked during this run.
-	var unlocks: Array = Profile.run_unlocks
+	# Unlocked during this run (and the next Descent level after a win).
+	var unlocks: Array = Profile.run_unlocks.duplicate()
+	if _won and Run.descent < DescentDB.MAX:
+		unlocks.append(StringName(DescentDB.level_name(Run.descent + 1)))
 	if not unlocks.is_empty():
 		var names := []
 		for id in unlocks:

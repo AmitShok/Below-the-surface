@@ -17,6 +17,7 @@ func _ready() -> void:
 	_test_floors()
 	_test_stats()
 	_test_save_roundtrip()
+	_test_descent()
 	print("TEST RESULT: %s (%d failures)" % ["PASS" if _fails == 0 else "FAIL", _fails])
 	Sound.quit_game(1 if _fails > 0 else 0)
 
@@ -218,3 +219,17 @@ func _test_save_roundtrip() -> void:
 	_check(copy.guns.size() == 2 and copy.guns[1].id == &"zapper", "save guns")
 	_check(copy.coins == 17 and copy.keys == 1, "save pickups")
 	_check(is_equal_approx(copy.stat(Stats.Stat.DAMAGE), state.stat(Stats.Stat.DAMAGE)), "save stats")
+
+
+func _test_descent() -> void:
+	_check(DescentDB.LEVELS.size() == DescentDB.MAX + 1, "a description per Descent level")
+	Run.descent = 6
+	Run.start_new([&"samurai"], 99)
+	_check(Run.players[0].max_hp == int(CharacterDB.get_character(&"samurai").hearts) * 2 - 2, "Descent 6 starts with a heart less")
+	Run.descent = 8
+	for floor_number in range(1, FloorThemes.FLOOR_COUNT + 1):
+		Run.floor_number = floor_number
+		_check(Run.omen() in ["darkness", "unknown", "blood_moon"], "Descent 8 curses floor %d" % floor_number)
+	Run.descent = 0
+	Run.start_new([&"samurai"], 99)
+	_check(Run.players[0].max_hp == int(CharacterDB.get_character(&"samurai").hearts) * 2, "Normal keeps every heart")

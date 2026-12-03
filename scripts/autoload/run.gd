@@ -18,6 +18,9 @@ var outcome := ""
 ## Items locked behind challenges for this run (the host's list online, so
 ## every machine rolls the same things).
 var locked: Array = []
+## Descent level of this run (0 = normal; see DescentDB). The menu sets it
+## before start_new; online, the host's value is used everywhere.
+var descent := 0
 
 
 func _ready() -> void:
@@ -68,6 +71,11 @@ func start_new(entries: Array, seed_value := 0, locked_list = null) -> void:
 			players.append(state)
 		else:
 			players.append(PlayerState.create(StringName(entry), i, -1 if i == 0 else i - 1))
+	# Frail: one heart less to start with (never below one heart).
+	if has_descent(6):
+		for state in players:
+			state.max_hp = maxi(2, state.max_hp - 2)
+			state.hp = mini(state.hp, state.max_hp)
 	active = true
 
 
@@ -105,6 +113,7 @@ func save_floor_start() -> void:
 		"floor": floor_number,
 		"elapsed": elapsed,
 		"locked": locked.map(func(id) -> String: return String(id)),
+		"descent": descent,
 		"players": players.map(func(p: PlayerState) -> Dictionary: return p.to_dict()),
 		"saved_at": Time.get_datetime_string_from_system(),
 	}
@@ -130,6 +139,7 @@ func load_save() -> bool:
 	floor_number = int(data.floor)
 	elapsed = float(data.get("elapsed", 0.0))
 	locked = (data.get("locked", Profile.locked_ids()) as Array).map(func(id) -> StringName: return StringName(id))
+	descent = int(data.get("descent", 0))
 	outcome = ""
 	players.clear()
 	for entry in data.players:
@@ -159,6 +169,8 @@ func end_run(result: String) -> void:
 	outcome = result
 	if result == "victory":
 		Profile.add("wins")
+		# Winning at a Descent level unlocks the next one.
+		Profile.best("descent_unlocked", mini(descent + 1, DescentDB.MAX))
 		for state in players:
 			if is_local(state):
 				Profile.add("wins_" + String(state.character))
@@ -177,7 +189,15 @@ func _read() -> Dictionary:
 
 ## This floor's curse / blessing id ("" = none).
 func omen() -> String:
-	return FloorThemes.omen_for(run_seed, floor_number)
+	var result := FloorThemes.omen_for(run_seed, floor_number)
+	# Doom: every floor is cursed (a blessing or nothing becomes a curse).
+	if has_descent(8) and not result in ["darkness", "unknown", "blood_moon"]:
+		result = ["darkness", "unknown", "blood_moon"][posmod(hash([run_seed, floor_number, "doom"]), 3)]
+	return result
+
+
+func has_descent(level: int) -> bool:
+	return descent >= level
 
 
 ## Short line under CONTINUE: "RIN - FLOOR 2" / "3 PLAYERS - FLOOR 2".

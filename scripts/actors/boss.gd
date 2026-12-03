@@ -58,6 +58,8 @@ func setup(boss_id: StringName, owner_room: Node2D, floor_value: int) -> void:
 	room = owner_room
 	floor_number = floor_value
 	max_hp = EnemyDB.boss_hp(boss_id, floor_value)
+	if Run.has_descent(1):
+		max_hp *= 1.25
 	hp = max_hp
 
 
@@ -504,7 +506,7 @@ func apply_damage(amount: float, _is_crit: bool, _source: Node2D) -> void:
 		return
 	hp -= amount
 	Events.boss_health_changed.emit(maxf(hp, 0.0), max_hp)
-	if phase == 1 and hp <= max_hp * 0.5 and hp > 0.0:
+	if phase == 1 and hp <= max_hp * (0.75 if Run.has_descent(5) else 0.5) and hp > 0.0:
 		_enter_phase_two()
 	if hp <= 0.0:
 		_die()

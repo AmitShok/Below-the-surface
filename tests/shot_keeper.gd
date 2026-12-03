@@ -17,6 +17,9 @@ func _ready() -> void:
 			Run.start_new([&"hunter"], 5)
 			Run.floor_number = 2
 			Run.save_floor_start()
+		if args.has("descent"):
+			Profile.best("descent_unlocked", 8)
+			Run.descent = int(args.descent)
 		get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 		await _frames(40)
 		var menu := get_tree().current_scene

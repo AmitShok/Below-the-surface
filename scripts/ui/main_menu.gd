@@ -28,6 +28,8 @@ var _heroes_row := HBoxContainer.new()
 var _heroes_header: Label
 var _heroes_hint: Label
 var _perk_line: Label
+var _descent_line: Label
+var _descent_rule: Label
 var _cards: Array[HeroCard] = []
 var _online_screen := Control.new()
 var _lobby_screen := Control.new()
@@ -220,6 +222,16 @@ func _build_heroes_screen() -> void:
 	_heroes_header.position = Vector2(0, 6)
 	_heroes_header.size = Vector2(384, 18)
 	_heroes_screen.add_child(_heroes_header)
+	# Descent selector (only once Descent 1 is unlocked by a win).
+	_descent_line = Wood.label("", 8, Color("e0394c"))
+	_descent_line.position = Vector2(0, 191)
+	_descent_line.size = Vector2(384, 10)
+	_descent_line.mouse_filter = Control.MOUSE_FILTER_STOP
+	_descent_line.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed:
+			_change_descent(1 if event.button_index == MOUSE_BUTTON_LEFT else -1))
+	_heroes_screen.add_child(_descent_line)
+	_descent_rule = Wood.label("", 8, Wood.MUTED)
 	_heroes_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_heroes_row.add_theme_constant_override(&"separation", 3)
 	_heroes_row.position = Vector2(0, 28)
@@ -258,6 +270,7 @@ func _open_heroes(mode: Mode) -> void:
 		card.set_joined(i == 0, -1 if i == 0 else 99)
 	_heroes_header.text = "CHOOSE YOUR HERO" if mode == Mode.SOLO else "COUCH CO-OP"
 	_heroes_hint.text = "A/D BROWSE   ENTER READY   ESC BACK" if mode == Mode.SOLO else "GAMEPADS: PRESS A TO JOIN.  ALL READY = GO!"
+	_refresh_descent()
 	_update_perk()
 	_show_screen(_heroes_screen)
 
@@ -307,6 +320,15 @@ func _input(event: InputEvent) -> void:
 
 
 func _heroes_input(event: InputEvent) -> void:
+	# Descent level: W / S or up / down (keyboard), d-pad up / down (any pad).
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_W, KEY_S, KEY_UP, KEY_DOWN]:
+		_change_descent(1 if event.physical_keycode in [KEY_W, KEY_UP] else -1)
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN] and _descent_max() > 0:
+		_change_descent(1 if event.button_index == JOY_BUTTON_DPAD_UP else -1)
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var card := _cards[0]
 		match event.physical_keycode:
@@ -696,3 +718,30 @@ func _footer_text() -> String:
 		if Profile.is_done(challenge.id):
 			challenges += 1
 	return "CODEX  %d / %d FOUND     CHALLENGES  %d / %d" % [Profile.found.size(), total, challenges, ChallengeDB.CHALLENGES.size()]
+
+
+# --- Descent levels ---------------------------------------------------------------------
+
+func _descent_max() -> int:
+	return mini(Profile.count("descent_unlocked"), DescentDB.MAX)
+
+
+func _change_descent(step: int) -> void:
+	var top := _descent_max()
+	if top <= 0:
+		return
+	Run.descent = clampi(Run.descent + step, 0, top)
+	Sound.play(&"ui_hover")
+	_refresh_descent()
+
+
+func _refresh_descent() -> void:
+	var top := _descent_max()
+	Run.descent = clampi(Run.descent, 0, top)
+	_descent_line.visible = top > 0
+	_descent_rule.visible = false
+	_descent_line.text = "< %s >   W/S" % DescentDB.level_name(Run.descent)
+	_descent_line.add_theme_color_override(&"font_color", Color("e0394c") if Run.descent > 0 else Wood.MUTED)
+	if Run.descent > 0:
+		var rule := String(DescentDB.LEVELS[Run.descent].desc)
+		_descent_line.text = "< D%d %s >  %s%s" % [Run.descent, String(DescentDB.LEVELS[Run.descent].name).to_upper(), rule, " (+ all below)" if Run.descent > 1 else ""]

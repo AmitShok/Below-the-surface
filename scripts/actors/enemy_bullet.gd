@@ -31,6 +31,9 @@ var _dying := false
 ## sync this). Speed is scaled by the players' slow-bullet items.
 static func fire(from: Vector2, angle: float, speed: float, bullet_style := "small", extra := {}) -> EnemyBullet:
 	var tree := Engine.get_main_loop() as SceneTree
+	# Descent 2 (Swift Death): every enemy bullet is faster.
+	if Run.has_descent(2):
+		speed *= 1.15
 	Net.enemy_bullet(from, angle, speed, bullet_style, extra)
 	var bullet := EnemyBullet.new()
 	bullet.style = bullet_style
