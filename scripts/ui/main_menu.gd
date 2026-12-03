@@ -621,10 +621,21 @@ class Diorama extends Node2D:
 		walls.centered = false
 		walls.modulate = Color(0.75, 0.7, 0.7)
 		add_child(walls)
+		# The fire sheet (12 frames of 8x12) is a one-shot burst - ignite, burn,
+		# die out; a torch loops only its steady burning frames, back and forth.
+		var flame := SpriteFrames.new()
+		flame.set_animation_speed(&"default", 9.0)
+		var burst := SpriteSheetUtil.slice(load("res://assets/ninja/fx/fire_particle.png"), Vector2i(8, 12))
+		for i in [3, 4, 5, 6, 7, 6, 5, 4]:
+			flame.add_frame(&"default", burst[i])
 		for x in [72.0, Geo.ROOM_W - 72.0]:
 			var torch := AnimatedSprite2D.new()
-			torch.sprite_frames = SpriteSheetUtil.strip(load("res://assets/ninja/fx/fire_particle.png"), Vector2i(12, 12), 10.0, true)
+			torch.sprite_frames = flame
 			torch.play()
+			# Out of step with each other, and both leaning towards the middle.
+			torch.frame = randi() % flame.get_frame_count(&"default")
+			torch.speed_scale = randf_range(0.85, 1.15)
+			torch.flip_h = x > Geo.ROOM_W * 0.5
 			torch.position = Vector2(x, 6)
 			torch.scale = Vector2(1.4, 1.4)
 			add_child(torch)
