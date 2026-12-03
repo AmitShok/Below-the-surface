@@ -41,6 +41,8 @@ var _dead := false
 var _busy := false
 var _move_target := Vector2.ZERO
 var _move_speed := 0.0
+## Walks around the boss room's pillars (fast dashes still go straight).
+var _path := PathFollower.new()
 var _burn_dps := 0.0
 var _burn_left := 0.0
 var _chill_left := 0.0
@@ -76,6 +78,10 @@ func _ready() -> void:
 	shape.shape = circle
 	shape.position = Vector2(0, minf(-12.0, float(look.get("center", -14.0)) * 0.7))
 	add_child(shape)
+	_path.radius = circle.radius
+	_path.center = shape.position
+	_path.mask = collision_mask
+	_path.big = true
 	var shadow := Sprite2D.new()
 	shadow.texture = SHADOW
 	shadow.scale = Vector2(3.0, 2.0)
@@ -153,7 +159,10 @@ func _physics_process(delta: float) -> void:
 	var speed := _move_speed * (0.5 if _chill_left > 0.0 else 1.0)
 	velocity = to.limit_length(speed) if to.length() > 2.0 else Vector2.ZERO
 	if speed > 0.0 and to.length() > 2.0:
-		velocity = to.normalized() * speed
+		var dir := to.normalized()
+		if _move_speed < 200.0 and not LOOKS[id].get("flying", false):
+			dir = _path.direction(self, room, _move_target, delta)
+		velocity = dir * speed
 	move_and_slide()
 	if velocity.x != 0.0:
 		_sprite.flip_h = (velocity.x < 0.0) != bool(LOOKS[id].get("faces_left", false))

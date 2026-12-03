@@ -26,6 +26,8 @@ var game: Node
 var _rng := RandomNumberGenerator.new()
 var _doors := {}             # dir -> Door
 var _blocked := {}           # Vector2i tile -> String kind ("R","B","P","C")
+## A* over the floor tiles, so monsters walk around obstacles.
+var paths := RoomPaths.new()
 var _enemies: Array[Node2D] = []
 var _fog: Sprite2D
 var _fight_started := false
@@ -217,10 +219,13 @@ func _add_obstacle(kind: String, tile: Vector2i, pit_above := false) -> void:
 	var obstacle := Obstacle.create(kind, tile, pit_above, self)
 	add_child(obstacle)
 	_blocked[tile] = kind
+	paths.set_solid(tile, true, kind == "pit")
 
 
 func on_obstacle_removed(obstacle: Obstacle) -> void:
-	_blocked.erase(Geo.tile_at(obstacle.position - Vector2(0, 8)))
+	var tile := Geo.tile_at(obstacle.position - Vector2(0, 8))
+	_blocked.erase(tile)
+	paths.set_solid(tile, false, obstacle.kind == "pit")
 
 
 func _build_fog() -> void:

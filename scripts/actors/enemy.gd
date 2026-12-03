@@ -49,6 +49,10 @@ var _wander := Vector2.ZERO
 var _spiral := 0.0
 var _charge_dir := Vector2.ZERO
 var _hurt_cooldown := {}
+## Walks around rocks, pits and walls (ground monsters only).
+var _path := PathFollower.new()
+var _goal := Vector2.ZERO
+var _dt := 0.0
 ## Clients: a copy driven by host snapshots (no AI, HP lives on the host).
 var puppet := false
 var _net_target := Vector2.ZERO
@@ -81,6 +85,7 @@ func _ready() -> void:
 	var shape := CollisionShape2D.new()
 	var circle := CircleShape2D.new()
 	circle.radius = 6.0 if def.get("big", false) else 5.0
+	_path.radius = circle.radius
 	shape.shape = circle
 	shape.position = Vector2(0, -4)
 	add_child(shape)
@@ -175,6 +180,8 @@ func _physics_process(delta: float) -> void:
 	if _stun_left > 0.0 or player == null:
 		move = Vector2.ZERO
 	else:
+		_goal = player.global_position
+		_dt = delta
 		move = _think(player, delta)
 	velocity = move * speed + _knock
 	_knock = _knock.move_toward(Vector2.ZERO, 600.0 * delta)
@@ -246,20 +253,13 @@ func _think(player: Node2D, delta: float) -> Vector2:
 	return Vector2.ZERO
 
 
-## Simple obstacle avoidance: try the direction, else slide around it.
+## Heads for the target player: straight when the way is clear, otherwise
+## along the room's path around rocks, crates and pits. `dir` is the
+## straight-line direction (used by flyers and spectral elites).
 func _steer(dir: Vector2) -> Vector2:
-	if def.get("flying", false):
+	if def.get("flying", false) or elite == "spectral":
 		return dir
-	var space := get_world_2d().direct_space_state
-	var probe := PhysicsRayQueryParameters2D.create(global_position + Vector2(0, -4), global_position + Vector2(0, -4) + dir * 14.0, 1 | 32 | 64)
-	if space.intersect_ray(probe).is_empty():
-		return dir
-	for angle in [0.8, -0.8, 1.5, -1.5]:
-		var alt := dir.rotated(angle)
-		probe.to = global_position + Vector2(0, -4) + alt * 14.0
-		if space.intersect_ray(probe).is_empty():
-			return alt
-	return dir
+	return _path.direction(self, room, _goal, _dt)
 
 
 func _charger(player: Node2D, dir: Vector2, delta: float) -> Vector2:
