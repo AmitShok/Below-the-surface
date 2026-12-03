@@ -146,7 +146,12 @@ Both modes follow the same rules:
 - **One shared floor.** Players can split up and explore or clear different rooms at the same time. A room cleared by anyone is cleared for everyone.
 - **Shared enemies.** Each enemy has one HP pool. If you deal 50% of its HP and your buddy deals the other 50%, it dies for both of you.
 - **The boss room is entered together.** The boss door stays shut until every living player is standing at it ("EVERYONE MUST BE HERE TO FACE THE BOSS").
-- **Downed players** come back with a heart when the floor's boss dies, and at the start of the next floor. The run ends when nobody is left standing.
+- **Downed players** can be revived: stand next to them (no button needed) and a ring fills around them; after 3 seconds they get back up with a heart. Walking away lets the ring drain slowly. They also come back on their own when the floor's boss dies, and at the start of the next floor. The run ends when nobody is left standing.
+- **Pings.** Press G or the middle mouse button (d-pad up or right-stick click on a pad) to mark where you aim. The marker is in your colour and says what's there (the item's name, LOOK OUT for monsters, CHEST, GOLD CHEST, the pickup), and it blinks on everyone's minimap. Online partners see it too.
+- **Co-op-only items** that never roll in a solo run:
+  - Letter From Home: damage and speed up, revive 50% faster.
+  - Blood Oath: damage and fire rate up, revived partners get an extra heart.
+  - Shared Meal: +1 heart container and a full heal, revive faster.
 - Each player has their own hearts, items, guns, coins, keys and bombs. Rooms get a few extra enemies per extra player.
 
 **Couch co-op** (main menu, then COUCH CO-OP):
@@ -160,7 +165,7 @@ Both modes follow the same rules:
 **Online co-op** (main menu, then ONLINE CO-OP):
 
 - One player hosts (UDP port **7777**) and the others join with the host's address. The lobby shows the host's LAN address.
-- On the same network that just works. Over the internet the host has to forward UDP port 7777 on their router.
+- On the same network that just works. For the internet, the host's game asks the router to open UDP port 7777 by itself (UPnP), so on most home routers nothing needs setting up. The lobby then shows the internet address to give to friends. If the router has UPnP turned off, the host has to forward UDP port 7777 by hand.
 - Everyone picks a hero in the lobby, then the host presses START RUN. Online runs are not saved.
 - **How sync works:**
   - **The host owns the shared world:** room fights, enemy AI and HP, enemy bullets, pickups, item stands, chests, rerolls and floor flow.

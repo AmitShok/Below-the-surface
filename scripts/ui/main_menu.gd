@@ -518,7 +518,10 @@ func _refresh_lobby() -> void:
 			host_ip = address
 			break
 	if Net.mode == Net.Mode.HOST:
-		_lobby_status.text = "%d/%d PLAYERS - FRIENDS JOIN AT %s" % [ids.size(), Net.MAX_PLAYERS, host_ip if host_ip != "" else "YOUR IP"]
+		if Net.external_address != "":
+			_lobby_status.text = "%d/%d PLAYERS   INTERNET: %s   SAME WIFI: %s" % [ids.size(), Net.MAX_PLAYERS, Net.external_address, host_ip if host_ip != "" else "-"]
+		else:
+			_lobby_status.text = "%d/%d PLAYERS - FRIENDS JOIN AT %s (SAME WIFI)" % [ids.size(), Net.MAX_PLAYERS, host_ip if host_ip != "" else "YOUR IP"]
 		_start_button.visible = true
 	else:
 		_lobby_status.text = "%d/%d PLAYERS - WAITING FOR THE HOST" % [ids.size(), Net.MAX_PLAYERS]

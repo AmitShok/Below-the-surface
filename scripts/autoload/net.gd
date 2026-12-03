@@ -76,6 +76,7 @@ func host(port := DEFAULT_PORT) -> Error:
 	mode = Mode.HOST
 	lobby = { 1: { "name": player_name, "character": "ninja", "ready": true } }
 	lobby_changed.emit()
+	_open_router_port(port)
 	return OK
 
 
@@ -95,6 +96,7 @@ func leave() -> void:
 
 
 func _reset() -> void:
+	_close_router_port()
 	if multiplayer.multiplayer_peer:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
@@ -333,3 +335,61 @@ func _rq(method: StringName, args: Array) -> void:
 	if mode != Mode.HOST or not String(method).begins_with("rq_"):
 		return
 	_deliver(method, [multiplayer.get_remote_sender_id()] + args)
+
+
+# --- Router port (UPnP) --------------------------------------------------------------
+# The host asks the home router to forward the game port automatically, so
+# friends can join over the internet without manual port forwarding (works
+# on most home routers that have UPnP switched on). Runs on a thread: the
+# router search takes a second or two. Skipped in headless tests.
+
+signal router_port_result(external_address: String)
+
+## The address friends can join from the internet ("" = not known).
+var external_address := ""
+var _upnp: UPNP
+var _upnp_thread: Thread
+var _mapped_port := 0
+
+
+func _open_router_port(port: int) -> void:
+	external_address = ""
+	if DisplayServer.get_name() == "headless" or _upnp_thread != null:
+		return
+	_upnp_thread = Thread.new()
+	_upnp_thread.start(_upnp_work.bind(port))
+
+
+func _upnp_work(port: int) -> void:
+	var upnp := UPNP.new()
+	var result := ""
+	if upnp.discover(2000, 2) == UPNP.UPNP_RESULT_SUCCESS and upnp.get_gateway() and upnp.get_gateway().is_valid_gateway():
+		if upnp.add_port_mapping(port, port, "Below the Surface", "UDP") == UPNP.UPNP_RESULT_SUCCESS:
+			result = upnp.query_external_address()
+			_upnp = upnp
+			_mapped_port = port
+	_upnp_finished.call_deferred(result)
+
+
+func _upnp_finished(address: String) -> void:
+	if _upnp_thread:
+		_upnp_thread.wait_to_finish()
+		_upnp_thread = null
+	external_address = address
+	router_port_result.emit(address)
+	lobby_changed.emit()
+
+
+func _close_router_port() -> void:
+	if _upnp and _mapped_port > 0:
+		_upnp.delete_port_mapping(_mapped_port, "UDP")
+	_upnp = null
+	_mapped_port = 0
+	external_address = ""
+
+
+func _exit_tree() -> void:
+	if _upnp_thread:
+		_upnp_thread.wait_to_finish()
+		_upnp_thread = null
+	_close_router_port()
