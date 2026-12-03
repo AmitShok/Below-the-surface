@@ -147,7 +147,7 @@ Open the folder in the Godot Project Manager and press **Run** (F5). The main sc
 
 ## Cheat menu (testing)
 
-Press **F1** (or **`**) in a run. The game pauses while it is open (online, only the host can use it).
+Press **F1** (or **`**) in a run, or pick CHEATS (F1) in the pause menu. The game pauses while it is open (online, only the host can use it).
 
 - **BUILD:** everything you carry. Click an item, active, gun or trinket to remove it (its stats and synergies go with it). REMOVE ALL wipes back to your starter gun.
 - **ITEMS / GUNS / TRINKETS:** every one, searchable. MODE: SPAWN puts a free stand next to you; MODE: GIVE puts it straight into your build.

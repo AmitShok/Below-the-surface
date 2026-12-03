@@ -33,10 +33,13 @@ func _ready() -> void:
 	_root.add_child(_buttons)
 	_buttons.add_child(Wood.button("RESUME", _resume, 96))
 	_buttons.add_child(Wood.button("OPTIONS", _open_options, 96))
+	var cheats := Wood.button("CHEATS (F1)", _open_cheats, 96)
+	cheats.name = "Cheats"
+	_buttons.add_child(cheats)
 	_buttons.add_child(Wood.button("QUIT TO MENU", _quit, 96))
 	var floor_label := Wood.label("", 8, Wood.MUTED)
 	floor_label.name = "Floor"
-	floor_label.position = Vector2(14, 130)
+	floor_label.position = Vector2(14, 148)
 	floor_label.size = Vector2(120, 30)
 	floor_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_root.add_child(floor_label)
@@ -124,6 +127,8 @@ func _open() -> void:
 	floor_label.text = "FLOOR %d\n%s\n%d:%02d" % [Run.floor_number, String(FloorThemes.get_theme(Run.floor_number).name).to_upper(), minutes, int(Run.elapsed) % 60]
 	if Run.players.size() > 1:
 		floor_label.text += "\nQ/E: OTHER PLAYERS"
+	# Online only the host owns the world, so only the host gets cheats.
+	(_buttons.get_node("Cheats") as Button).disabled = not Net.is_authority()
 	_root.show()
 	_dim.show()
 	(_buttons.get_child(0) as Control).grab_focus.call_deferred()
@@ -137,6 +142,14 @@ func _resume() -> void:
 	_dim.hide()
 	get_tree().paused = false
 	Sound.play(&"ui_back")
+
+
+## Cheat menu: close the pause screen and open it (same as F1).
+func _open_cheats() -> void:
+	_resume()
+	for node in get_parent().get_children():
+		if node is CheatMenu:
+			node.call(&"open")
 
 
 func _open_options() -> void:

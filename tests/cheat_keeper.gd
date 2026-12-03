@@ -156,6 +156,15 @@ func _ready() -> void:
 	await _frames(3)
 	_check(room.boss != null and is_instance_valid(room.boss), "a boss spawns in your room (and the menu closes)")
 	_check(not CheatMenu.is_open and not get_tree().paused and player.controllable, "closing gives control back")
+	# The pause menu has a way in too.
+	for child in game.get_children():
+		if child.get_script() and child.get_script().resource_path.ends_with("pause_menu.gd"):
+			child.call(&"_open")
+			await _frames(2)
+			child.call(&"_open_cheats")
+	await _frames(2)
+	_check(CheatMenu.is_open and get_tree().paused, "the pause menu's CHEATS button opens the cheat menu")
+	menu.call(&"close")
 	_finish()
 
 
