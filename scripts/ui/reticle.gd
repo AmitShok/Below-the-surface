@@ -25,14 +25,13 @@ func _ready() -> void:
 	layer = 60
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(_view)
-	_install_menu_cursor()
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	Fx.link(self, Events.enemy_hit, func(_enemy: Node2D, is_crit: bool) -> void: _view.show_hit(is_crit))
 
 
 func _exit_tree() -> void:
+	# The hardware cursor (the Cursor autoload's crosshair) takes over again.
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	Input.set_custom_mouse_cursor(null)
 
 
 func _notification(what: int) -> void:
@@ -93,20 +92,12 @@ func _on_attacked() -> void:
 	_pulse_left = 0.06
 
 
-## Menus use the real (hardware) cursor so it always draws on top of
-## popups such as dropdown lists, which open above every canvas layer.
+## Menus use the real (hardware) cursor - the Cursor autoload's crosshair -
+## so it always draws on top of popups such as dropdown lists, which open
+## above every canvas layer.
 func _set_menu_cursor(on: bool) -> void:
 	if on == _menu_cursor_active:
 		return
 	_menu_cursor_active = on
 	_view.visible = not on
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_HIDDEN
-
-
-func _install_menu_cursor() -> void:
-	var sheet := ReticleView.CENTER_TEX.get_image()
-	sheet.convert(Image.FORMAT_RGBA8)
-	var pointer := sheet.get_region(Rect2i(ReticleView.MENU_FRAME * 7, 0, 7, 7))
-	pointer.resize(21, 21, Image.INTERPOLATE_NEAREST)
-	Input.set_custom_mouse_cursor(pointer, Input.CURSOR_ARROW, Vector2(10, 10))
-	Input.set_custom_mouse_cursor(pointer, Input.CURSOR_POINTING_HAND, Vector2(10, 10))

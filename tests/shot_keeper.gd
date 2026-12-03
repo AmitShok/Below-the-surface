@@ -291,6 +291,28 @@ func _ready() -> void:
 				player.call(&"_ping", Vector2.RIGHT, (node as Node2D).global_position + Vector2(0, -6))
 				break
 		await _frames(int(args.ping))
+	if args.has("cursorsheet"):
+		# The hardware cursor for every crosshair style x centre (in memory only).
+		var keep_style: Variant = Settings._values[&"crosshair_style"]
+		var keep_center: Variant = Settings._values[&"crosshair_center"]
+		var zoom := 6
+		var cell := 31 * zoom + 6
+		var sheet := Image.create(ReticleView.CENTERS.size() * cell + 6, ReticleView.STYLE_NAMES.size() * cell + 6, false, Image.FORMAT_RGBA8)
+		sheet.fill(Color("5d275d"))
+		for s in ReticleView.STYLE_NAMES.size():
+			for c in ReticleView.CENTERS.size():
+				Settings._values[&"crosshair_style"] = ReticleView.STYLE_NAMES[s]
+				Settings._values[&"crosshair_center"] = ReticleView.CENTERS[c]
+				var img: Image = Cursor.build_image()
+				img.resize(img.get_width() * zoom, img.get_height() * zoom, Image.INTERPOLATE_NEAREST)
+				sheet.blend_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), Vector2i(6 + c * cell, 6 + s * cell))
+				# Mark the hotspot.
+				var hot := Vector2i(6 + c * cell, 6 + s * cell) + Vector2i(15 * zoom + zoom / 2, 15 * zoom + zoom / 2)
+				sheet.set_pixelv(hot, Color.RED)
+		Settings._values[&"crosshair_style"] = keep_style
+		Settings._values[&"crosshair_center"] = keep_center
+		sheet.save_png(args.cursorsheet)
+		print("CURSORSHEET saved")
 	if args.has("aimsheet"):
 		# 8 aim directions x 4 guns, cropped round the hero and enlarged.
 		player.set(&"controllable", false)

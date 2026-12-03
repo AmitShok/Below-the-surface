@@ -26,6 +26,7 @@ SceneFader="*res://scripts/autoload/scene_fader.gd"
 Profile="*res://scripts/autoload/profile.gd"
 Run="*res://scripts/autoload/run.gd"
 Net="*res://scripts/autoload/net.gd"
+Cursor="*res://scripts/autoload/cursor.gd"
 
 [display]
 
