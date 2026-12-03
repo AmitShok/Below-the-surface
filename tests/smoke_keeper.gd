@@ -87,7 +87,17 @@ func _play_floor(game: Node, floor_number: int) -> void:
 	_check(boss != null, "floor %d: boss spawned" % floor_number)
 	await _frames(150)  # let the boss attack a little
 	await _clear_room(room)
-	await _frames(120)
+	# The boss death scene plays in slow motion first; the trapdoor (or
+	# the victory) comes after it.
+	for wait_i in 40:
+		var found := false
+		for child in room.get_children():
+			if child is Trapdoor:
+				found = true
+		if found or (room.get(&"boss") == null or not is_instance_valid(room.get(&"boss"))):
+			break
+		await _frames(15)
+	await _frames(30)
 	_check(map.rooms[boss_cell].cleared, "floor %d: boss room cleared" % floor_number)
 	if floor_number < FloorThemes.FLOOR_COUNT:
 		var trapdoor: Node2D = null

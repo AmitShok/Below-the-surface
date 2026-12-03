@@ -504,7 +504,7 @@ func apply_damage(amount: float, _is_crit: bool, _source: Node2D) -> void:
 		return
 	hp -= amount
 	Events.boss_health_changed.emit(maxf(hp, 0.0), max_hp)
-	if phase == 1 and hp <= max_hp * 0.5:
+	if phase == 1 and hp <= max_hp * 0.5 and hp > 0.0:
 		_enter_phase_two()
 	if hp <= 0.0:
 		_die()
@@ -581,15 +581,39 @@ func _die() -> void:
 		for node in get_tree().get_nodes_in_group(&"enemies"):
 			if node.get(&"room") == room and node.has_method(&"apply_damage"):
 				node.call(&"apply_damage", 9999.0, false, null)
+	# Death scene: it freezes in slow motion, convulses and bleeds from
+	# everywhere, then bursts in a white flash into a rain of gore, leaving
+	# its body behind.
+	Events.slow_mo(0.35, 1.6)
+	Events.camera_punch.emit(0.18)
+	_sprite.pause()
+	var radius := float(LOOKS[id].get("radius", 16.0))
 	var tween := create_tween()
-	for i in 8:
+	for i in 14:
 		tween.tween_callback(func() -> void:
-			Fx.explosion(_center() + Vector2(randf_range(-18, 18), randf_range(-16, 10)), 14.0)
-			Blood.spray(_center(), Vector2.ZERO, 6, room, PI, 1.5)
-			Sound.play(&"explosion", global_position))
-		tween.tween_interval(0.12)
-	tween.tween_callback(func() -> void: Blood.pool(global_position, room, 2.4))
-	tween.tween_property(_body, "scale", Vector2(1.8, 0.0), 0.25)
+			_body.position = Vector2(randf_range(-2, 2), randf_range(-2, 2))
+			_flash.set_shader_parameter(&"flash", 0.8 if i % 2 == 0 else 0.0)
+			var wound := _center() + Vector2(randf_range(-radius, radius), randf_range(-radius, radius) * 0.7)
+			Blood.spray(wound, wound - _center(), 8, room, 0.9, 1.6)
+			if i % 3 == 0:
+				Blood.gore(wound, wound - _center(), room, 2)
+				Sound.play(&"enemy_crit", wound, 0.6)
+			Events.screen_shake.emit(0.15 + i * 0.02))
+		tween.tween_interval(0.09)
+	tween.tween_callback(func() -> void:
+		_flash.set_shader_parameter(&"flash", 0.0)
+		_body.position = Vector2.ZERO
+		Events.screen_flash.emit(0.9)
+		Events.screen_shake.emit(1.0)
+		Events.camera_punch.emit(0.25)
+		Sound.play(&"explosion", global_position, 0.6)
+		Blood.burst(global_position, Vector2.ZERO, room, true)
+		Blood.spray(_center(), Vector2.ZERO, 30, room, PI, 2.2)
+		Blood.gore(_center(), Vector2.ZERO, room, 18)
+		Blood.pool(global_position, room, 2.6)
+		var frame_tex := _sprite.sprite_frames.get_frame_texture(_sprite.animation, _sprite.frame)
+		Blood.corpse(frame_tex, global_position + Vector2(0, -float(LOOKS[id].idle[1].y) * 0.25), room, 1.0, _sprite.flip_h))
+	tween.tween_property(_body, "scale", Vector2(1.6, 0.0), 0.12)
 	tween.tween_callback(func() -> void:
 		Events.boss_died.emit(self)
 		died.emit(self)

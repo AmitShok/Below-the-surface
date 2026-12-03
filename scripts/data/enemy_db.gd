@@ -52,16 +52,16 @@ const BOSS_POOLS := [
 const FLOOR_BOSS_HP := [420.0, 620.0, 820.0, 1100.0, 1400.0, 1750.0, 2600.0]
 const A := "res://assets/art/bosses/"
 const BOSS_INFO := {
-	&"giant_slime": { "name": "Gloop, the Hungry", "toughness": 1.0, "face": "res://assets/ninja/bosses/GiantSlime_face.png" },
-	&"giant_spirit": { "name": "The Hollow Wraith", "toughness": 1.0, "face": "res://assets/ninja/bosses/GiantSpirit_face.png" },
-	&"red_samurai": { "name": "Akaoni, Red Blade", "toughness": 1.0, "face": "res://assets/ninja/bosses/GiantRedSamurai_face.png" },
-	&"demon_cyclop": { "name": "The Eye Below", "toughness": 1.0, "face": "res://assets/ninja/bosses/DemonCyclop_face.png" },
-	&"brood_mother": { "name": "The Brood Mother", "toughness": 0.95, "face": A + "brood_mother_idle.png", "face_rect": Rect2(4, 8, 34, 34) },
-	&"bone_colossus": { "name": "The Bone Colossus", "toughness": 1.05, "face": A + "bone_colossus_idle.png", "face_rect": Rect2(8, 0, 34, 34) },
-	&"drowned_one": { "name": "The Drowned One", "toughness": 1.0, "face": A + "drowned_one_idle.png", "face_rect": Rect2(10, 2, 34, 34) },
-	&"flesh_amalgam": { "name": "The Amalgam", "toughness": 1.1, "face": A + "flesh_amalgam_idle.png", "face_rect": Rect2(10, 6, 38, 38) },
-	&"the_hanged": { "name": "The Hanged", "toughness": 0.95, "face": A + "the_hanged_idle.png", "face_rect": Rect2(2, 8, 30, 30) },
-	&"the_maw": { "name": "The Maw", "toughness": 1.0, "face": A + "the_maw_idle.png", "face_rect": Rect2(6, 6, 54, 50) },
+	&"giant_slime": { "name": "Gloop, the Hungry", "quote": "It ate the last ones whole.", "toughness": 1.0, "face": "res://assets/ninja/bosses/GiantSlime_face.png" },
+	&"giant_spirit": { "name": "The Hollow Wraith", "quote": "It remembers being alive.", "toughness": 1.0, "face": "res://assets/ninja/bosses/GiantSpirit_face.png" },
+	&"red_samurai": { "name": "Akaoni, Red Blade", "quote": "His blade has not been sheathed in a hundred years.", "toughness": 1.0, "face": "res://assets/ninja/bosses/GiantRedSamurai_face.png" },
+	&"demon_cyclop": { "name": "The Eye Below", "quote": "It has watched you since the first floor.", "toughness": 1.0, "face": "res://assets/ninja/bosses/DemonCyclop_face.png" },
+	&"brood_mother": { "name": "The Brood Mother", "quote": "Her children are hungry.", "toughness": 0.95, "face": A + "brood_mother_idle.png", "face_rect": Rect2(4, 8, 34, 34) },
+	&"bone_colossus": { "name": "The Bone Colossus", "quote": "Built from everyone who came before.", "toughness": 1.05, "face": A + "bone_colossus_idle.png", "face_rect": Rect2(8, 0, 34, 34) },
+	&"drowned_one": { "name": "The Drowned One", "quote": "It pulls the light down with it.", "toughness": 1.0, "face": A + "drowned_one_idle.png", "face_rect": Rect2(10, 2, 34, 34) },
+	&"flesh_amalgam": { "name": "The Amalgam", "quote": "They are all still screaming inside.", "toughness": 1.1, "face": A + "flesh_amalgam_idle.png", "face_rect": Rect2(10, 6, 38, 38) },
+	&"the_hanged": { "name": "The Hanged", "quote": "It is still waiting for someone to cut it down.", "toughness": 0.95, "face": A + "the_hanged_idle.png", "face_rect": Rect2(2, 8, 30, 30) },
+	&"the_maw": { "name": "The Maw", "quote": "Everything ends here.", "toughness": 1.0, "face": A + "the_maw_idle.png", "face_rect": Rect2(6, 6, 54, 50) },
 }
 
 

@@ -37,6 +37,10 @@ var _floor_banner := Label.new()
 var _floor_sub := Label.new()
 var _boss_face := TextureRect.new()
 var _boss_intro := Label.new()
+var _boss_quote := Label.new()
+## Cinematic bars for boss entrances.
+var _bar_top := ColorRect.new()
+var _bar_bottom := ColorRect.new()
 var _time := 0.0
 var _build: BuildPanel
 var _combo := Control.new()
@@ -93,7 +97,14 @@ func _ready() -> void:
 			_ribbon.draw_rect(Rect2(half + x0, r.size.y - 1, w, 1), Color(_ribbon_color, a)))
 	_root.add_child(_ribbon)
 	_root.move_child(_ribbon, 0)
-	for label in [_banner, _banner_sub, _toast, _synergy, _synergy_sub, _floor_banner, _floor_sub, _boss_intro]:
+	for bar in [_bar_top, _bar_bottom]:
+		bar.color = Color(0, 0, 0, 0.92)
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bar.size = Vector2(0, 0)
+		_root.add_child(bar)
+	_boss_quote.modulate.a = 0.0
+	_boss_quote.add_theme_color_override(&"font_color", Color("b3957f"))
+	for label in [_banner, _banner_sub, _toast, _synergy, _synergy_sub, _floor_banner, _floor_sub, _boss_intro, _boss_quote]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.add_theme_font_size_override(&"font_size", 8)
 		label.add_theme_constant_override(&"shadow_offset_x", 1)
@@ -186,6 +197,11 @@ func _layout() -> void:
 	_floor_sub.size = Vector2(w, 12)
 	_boss_intro.position = Vector2(0, h * 0.5 + 24)
 	_boss_intro.size = Vector2(w, 20)
+	_boss_quote.position = Vector2(0, h * 0.5 + 42)
+	_boss_quote.size = Vector2(w, 12)
+	_bar_top.size.x = w
+	_bar_bottom.size.x = w
+	_bar_bottom.position.y = h - _bar_bottom.size.y
 	_boss_face.position = Vector2(w * 0.5 - 19, h * 0.5 - 22)
 	_callout.position = Vector2(0, h * 0.5 - 60)
 	_callout.size = Vector2(w, 30)
@@ -264,6 +280,12 @@ func _on_boss_spawned(boss: Node2D) -> void:
 	_boss_face.texture = EnemyDB.boss_face(boss.get(&"id"))
 	_fade(_boss_intro, 0.2, 1.4, 0.4)
 	_fade(_boss_face, 0.2, 1.4, 0.4)
+	_boss_quote.text = String(EnemyDB.BOSS_INFO[boss.get(&"id")].get("quote", ""))
+	_fade(_boss_quote, 0.5, 1.4, 0.5)
+	_letterbox(2.2)
+	Events.camera_punch.emit(0.14)
+	Events.screen_shake.emit(0.5)
+	Sound.play(&"boss_alert", null, 0.55)
 
 
 func _draw_boss_bar() -> void:
@@ -491,3 +513,18 @@ func _on_callout(text: String, color: Color) -> void:
 	tween.tween_property(_callout, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_interval(0.6)
 	tween.tween_property(_callout, "modulate:a", 0.0, 0.4)
+
+
+## Black bars slide in from the top and bottom, hold, and slide away.
+func _letterbox(hold: float) -> void:
+	var h := _root.size.y
+	var tween := create_tween().set_parallel()
+	tween.tween_property(_bar_top, "size:y", 22.0, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_method(func(v: float) -> void:
+		_bar_bottom.size.y = v
+		_bar_bottom.position.y = h - v, 0.0, 22.0, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.chain().tween_interval(hold)
+	tween.chain().tween_property(_bar_top, "size:y", 0.0, 0.5)
+	tween.parallel().tween_method(func(v: float) -> void:
+		_bar_bottom.size.y = v
+		_bar_bottom.position.y = h - v, 22.0, 0.0, 0.5)

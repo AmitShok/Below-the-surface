@@ -46,6 +46,14 @@ Open the folder in the Godot Project Manager and press **Run** (F5). The main sc
 
   Blackouts never happen mid-fight. The heartbeat speeds up at low health. Eyes close and back away when you get near. The heartbeat, sting, creak and drone sounds are synthesised at startup.
 
+  The world itself gets worse as you go down:
+  - **Corruption** (`shaders/monster.gdshader`): from floor 3, monsters and bosses darken towards a bruised red-violet, their eyes and teeth burn crimson, and dark veins pulse through them, more each floor.
+  - **The dead stay.** Every kill leaves its body lying on its side in a pool of its own blood (Bloaters and splitters leave nothing whole).
+  - **Bloody walls.** Splatters on the wall faces with drips running down to the floor, more each floor; from floor 4, long smears dragged across the floor.
+  - **Curses show:** Curse of Darkness makes your light flicker and tightens the vignette, Blood Moon reddens the whole floor, and Curse of the Unknown fills the lost map with static.
+  - **Boss entrances:** cinematic letterbox bars, a camera punch, a roar, the boss's name and a line about it ("Built from everyone who came before.").
+  - **Boss deaths:** the boss freezes in slow motion, convulses and bleeds from everywhere, then bursts in a white flash into a rain of gore and leaves its giant body behind.
+
 - **10 bosses**, each with bullet-hell patterns and an enraged phase 2. Each floor has a pool of 2-3 bosses and the floor seed picks one, so co-op machines agree and runs differ. Floor 7 always ends with The Maw. Bosses carry a dim red light so they show on the darkest floors.
   - Gloop, the Hungry (floor 1): hops, shockwave rings, spawns slimes
   - The Brood Mother (floors 1-2): skitters around laying bullet trails, lays eggs that hatch into bursts (and spiders when enraged), webs of slow orbs
@@ -206,7 +214,7 @@ Both should print `NET RESULT ...: PASS` and the same `FLOOR SIG`. The test chec
 - Host-owned pickups granted to the client.
 - The boss gate, and descending to floor 2 together.
 
-Screenshot scenarios: `menu`, `select`, `couch`, `online`, `start`, `combat`, `boss`, `shop`, `treasure`, `split` (2 couch players in different rooms), `near` (next to a special room, `kind=treasure`), `pause`, `codex` (`tab=0..3`), `padmenu` (gamepad A on the title menu), `padoptions` (drive the options screen with a pad) and `end` (`players=`, `won=1`). Optional parameters are `floor=`, `hero=`, `players=`, `items=a,b`, `guns=a,b`, `wait=`, `fire=`, `build=1` (hold the build viewer), `scare=1` (spawn eyes and a shadow figure), `bleed=` (hit and kill enemies to show gore), `litter=1` (leave loot behind and open the map), `banner=1` and `trinket=id`, `spawn=skull,bloater:frenzied` (spawn monsters, `:elite`), `kind=` with `scenario=room` (enter a challenge / curse / sacrifice room), `offer=frames` (stand on the altar), `active=id` (use an active and print what it did) and `boss=id` (force a boss, e.g. `scenario=boss boss=the_maw floor=7`). Tests use a blank in-memory profile, so they never touch your real progress.
+Screenshot scenarios: `menu`, `select`, `couch`, `online`, `start`, `combat`, `boss`, `shop`, `treasure`, `split` (2 couch players in different rooms), `near` (next to a special room, `kind=treasure`), `pause`, `codex` (`tab=0..3`), `padmenu` (gamepad A on the title menu), `padoptions` (drive the options screen with a pad) and `end` (`players=`, `won=1`). Optional parameters are `floor=`, `hero=`, `players=`, `items=a,b`, `guns=a,b`, `wait=`, `fire=`, `build=1` (hold the build viewer), `scare=1` (spawn eyes and a shadow figure), `bleed=` (hit and kill enemies to show gore), `litter=1` (leave loot behind and open the map), `banner=1` and `trinket=id`, `spawn=skull,bloater:frenzied` (spawn monsters, `:elite`), `kind=` with `scenario=room` (enter a challenge / curse / sacrifice room), `offer=frames` (stand on the altar), `active=id` (use an active and print what it did), `lit=1` (full light, no dread, for inspecting art), `corrupt=0..1` (force monster corruption), `killboss=frames` (kill the boss and capture its death scene) and `boss=id` (force a boss, e.g. `scenario=boss boss=the_maw floor=7`). Tests use a blank in-memory profile, so they never touch your real progress.
 
 ## Rebuilding art
 

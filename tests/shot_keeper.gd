@@ -238,6 +238,13 @@ func _ready() -> void:
 			if i % 2 == 0 and is_instance_valid(enemies[i]):
 				enemies[i].call(&"take_damage", 999.0, Vector2.RIGHT * 60.0, false, player)
 		await _frames(int(args.get("bleed", "20")))
+	if args.has("killboss"):
+		var bosses := get_tree().get_nodes_in_group(&"bosses")
+		player.set(&"_iframes", 9999.0)
+		for b in bosses:
+			b.set(&"_intro", 0.0)
+			b.call(&"take_damage", 99999.0, Vector2.ZERO, false, player)
+		await _frames(int(args.killboss))
 	if args.has("scare"):
 		var horror: Node = game.get(&"horror")
 		var locals: Array = [player]
