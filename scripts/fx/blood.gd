@@ -210,3 +210,22 @@ static func clear_cache() -> void:
 	_stains.clear()
 	_chunks.clear()
 	_wet.clear()
+
+
+## The dead stay where they fell: a darkened body lying on its side in its
+## own blood (counts towards the stain cap, oldest go first).
+static func corpse(texture: Texture2D, at: Vector2, floor_node: Node2D, size := 1.0, flip := false) -> void:
+	if texture == null or floor_node == null or not is_instance_valid(floor_node):
+		return
+	var body := _stain(texture, at + Vector2(0, -2), floor_node)
+	body.flip_h = flip
+	body.flip_v = false
+	body.z_index = -7
+	body.rotation = (PI * 0.5 if flip else -PI * 0.5) + randf_range(-0.2, 0.2)
+	body.scale = Vector2.ONE * size
+	body.modulate = Color(0.55, 0.4, 0.42)
+	# It slumps over, then slowly darkens.
+	var tween := body.create_tween()
+	body.rotation *= 0.3
+	tween.tween_property(body, "rotation", (PI * 0.5 if flip else -PI * 0.5) * randf_range(0.85, 1.05), 0.35).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	tween.tween_property(body, "modulate", Color(0.38, 0.26, 0.28), 8.0)

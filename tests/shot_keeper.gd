@@ -165,6 +165,13 @@ func _ready() -> void:
 		for i in ids.size():
 			var parts := ids[i].split(":")
 			here.call(&"spawn_enemy", StringName(parts[0]), player.global_position + Vector2.from_angle(-PI * 0.9 + i * 0.6) * 55.0, parts[1] if parts.size() > 1 else "")
+	if args.has("lit"):
+		# Inspection only: full light, no dread overlay.
+		(game.get(&"ambient_node") as CanvasModulate).color = Color(1, 1, 1)
+		var horror_node: Node = game.get(&"horror")
+		if horror_node:
+			horror_node.process_mode = Node.PROCESS_MODE_DISABLED
+		player.set(&"_iframes", 9999.0)
 	if args.has("corrupt"):
 		await _frames(5)
 		player.set(&"_iframes", 9999.0)

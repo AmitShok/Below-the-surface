@@ -748,6 +748,7 @@ func _build_dread() -> void:
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = info.seed + 991
+	_build_wall_blood(rng)
 	var splats := rng.randi_range(0, int(theme.get("blood", 0)))
 	for i in splats:
 		var decal := Sprite2D.new()
@@ -901,3 +902,54 @@ func gamble_reward(at: Vector2) -> void:
 		Events.callout.emit("JACKPOT!", Color("ffe18d"))
 	else:
 		spawn_reward_pedestal("trinket", at)
+
+
+## Blood on the walls: splatters on the wall faces with drips running down,
+## and long hand-drawn smears. More of it the deeper the floor.
+func _build_wall_blood(rng: RandomNumberGenerator) -> void:
+	var amount := int(round(float(theme.get("blood", 0)) * 1.4))
+	for i in amount:
+		var side := rng.randi_range(0, 3)
+		var spot: Vector2
+		match side:
+			0:  # top wall face (most visible)
+				spot = Vector2(rng.randf_range(Geo.WALL + 8, Geo.ROOM_W - Geo.WALL - 8), rng.randf_range(4, Geo.WALL - 2))
+			1:
+				spot = Vector2(rng.randf_range(Geo.WALL + 8, Geo.ROOM_W - Geo.WALL - 8), Geo.ROOM_H - rng.randf_range(4, Geo.WALL - 4))
+			2:
+				spot = Vector2(rng.randf_range(4, Geo.WALL - 3), rng.randf_range(Geo.WALL + 8, Geo.ROOM_H - Geo.WALL - 8))
+			_:
+				spot = Vector2(Geo.ROOM_W - rng.randf_range(4, Geo.WALL - 3), rng.randf_range(Geo.WALL + 8, Geo.ROOM_H - Geo.WALL - 8))
+		var splat := Sprite2D.new()
+		splat.texture = Blood.SPATS[rng.randi_range(0, 2)] if rng.randf() < 0.6 else Blood.POOLS[rng.randi_range(0, 2)]
+		splat.scale = Vector2.ONE * rng.randf_range(0.7, 1.3)
+		splat.rotation = rng.randf() * TAU
+		splat.modulate = Color(0.45, 0.28, 0.3, rng.randf_range(0.8, 1.0))
+		splat.position = spot
+		splat.z_index = -9
+		add_child(splat)
+		# Drips run down the top wall onto the floor.
+		if side == 0:
+			for d in rng.randi_range(1, 3):
+				var drip := Line2D.new()
+				var x := spot.x + rng.randf_range(-4, 4)
+				drip.add_point(Vector2(x, spot.y))
+				drip.add_point(Vector2(x, spot.y + rng.randf_range(4, 14)))
+				drip.width = 1.0 if rng.randf() < 0.6 else 2.0
+				drip.default_color = Color(0.25, 0.02, 0.05, 0.95)
+				drip.z_index = -9
+				add_child(drip)
+	# Deep floors: smears dragged along the floor by something.
+	if floor_number >= 4:
+		for i in rng.randi_range(0, floor_number - 3):
+			var smear := Line2D.new()
+			var from := Vector2(rng.randf_range(40, Geo.ROOM_W - 40), rng.randf_range(40, Geo.ROOM_H - 40))
+			var dir := Vector2.from_angle(rng.randf() * TAU)
+			for p in 6:
+				smear.add_point(from + dir * p * 9.0 + dir.orthogonal() * sin(p * 1.3) * 3.0)
+			smear.width = rng.randf_range(3.0, 5.0)
+			smear.default_color = Color(0.33, 0.03, 0.06, 0.65)
+			smear.begin_cap_mode = Line2D.LINE_CAP_ROUND
+			smear.end_cap_mode = Line2D.LINE_CAP_ROUND
+			smear.z_index = -18
+			add_child(smear)

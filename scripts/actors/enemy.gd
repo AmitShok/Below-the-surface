@@ -546,6 +546,9 @@ func _death_fx() -> void:
 	Events.hit_stop(0.03)
 	Events.screen_shake.emit(0.12)
 	Blood.burst(global_position, _knock, room, def.get("big", false))
+	# Bloaters and splitters leave nothing whole behind.
+	if String(def.get("brain", "")) != "exploder" and not def.has("spawn_on_death"):
+		Blood.corpse(_sprite.texture, global_position, room, _base_scale(), randf() < 0.5)
 	Fx.light_flash(global_position + Vector2(0, -6), 0.3, Color(0.9, 0.2, 0.2), 0.2)
 	Events.enemy_killed.emit(self)
 	died.emit(self)
