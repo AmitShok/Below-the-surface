@@ -176,11 +176,11 @@ func _fire(gun: Dictionary, d: Dictionary) -> void:
 	_cooldown = 1.0 / maxf(0.5, float(d.rate) * state.stat(Stats.Stat.FIRE_RATE))
 	_kick()
 	var shake := float(d.get("shake", 0.04))
-	Sound.play(d.sound, origin)
+	Sound.play(d.sound, origin, float(d.get("pitch", 1.0)) * randf_range(0.97, 1.03))
 	Events.screen_shake.emit(shake)
 	Events.camera_kick.emit(-Vector2.from_angle(aim_angle) * (1.0 + shake * 14.0))
 	Fx.muzzle_flare(origin, aim_angle)
-	Net.shot(state.index, { "origin": origin, "aim": aim_angle, "style": d.bullet, "sound": d.sound, "bullets": volley })
+	Net.shot(state.index, { "origin": origin, "aim": aim_angle, "style": d.bullet, "sound": d.sound, "pitch": float(d.get("pitch", 1.0)), "bullets": volley })
 	if d.bullet in ["round", "pellet"]:
 		Fx.casing(_holder.global_position, aim_angle, scale.y < 0.0)
 	fired.emit()
@@ -278,7 +278,7 @@ func remote_fire(data: Dictionary) -> void:
 		bullet.global_position = origin
 	aim(Vector2.from_angle(float(data.aim)))
 	_kick()
-	Sound.play(StringName(data.sound), origin)
+	Sound.play(StringName(data.sound), origin, float(data.get("pitch", 1.0)))
 	Fx.muzzle_flare(origin, float(data.aim))
 
 
@@ -333,7 +333,7 @@ func _fire_lightning(gun: Dictionary, d: Dictionary) -> void:
 	gun.mag -= 1
 	_cooldown = 1.0 / maxf(0.5, float(d.rate) * state.stat(Stats.Stat.FIRE_RATE))
 	_kick()
-	Sound.play(d.sound, origin, 0.8)
+	Sound.play(d.sound, origin, 0.8 * float(d.get("pitch", 1.0)))
 	Sound.play(&"chain", origin)
 	Events.screen_shake.emit(float(d.get("shake", 0.05)))
 	Events.camera_kick.emit(-Vector2.from_angle(aim_angle) * 1.5)

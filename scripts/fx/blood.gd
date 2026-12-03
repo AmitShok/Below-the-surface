@@ -50,6 +50,9 @@ static func spray(at: Vector2, dir: Vector2, count: int, floor_node: Node2D, spr
 
 ## Death: a fountain of blood, chunks of meat and bone, and a pool.
 static func burst(at: Vector2, dir: Vector2, floor_node: Node2D, big := false) -> void:
+	Sound.play(&"squelch", at, 0.8 if big else 1.0)
+	if big or randf() < 0.4:
+		Sound.play(&"bone_crack", at)
 	spray(at + Vector2(0, -6), dir, 16 if big else 11, floor_node, 0.7, 1.5)
 	spray(at + Vector2(0, -6), Vector2.ZERO, 18 if big else 9, floor_node, PI, 1.1)
 	gore(at + Vector2(0, -6), dir, floor_node, 9 if big else randi_range(4, 6))
@@ -177,6 +180,8 @@ static func _chunk(at: Vector2, velocity: Vector2, up_speed: float, floor_node: 
 			# Each bounce smacks a smear of blood onto the floor.
 			var hit_at := ground
 			tween.tween_callback(func() -> void:
+				if bounces == 1 and randf() < 0.3:
+					Sound.play(&"splat", hit_at)
 				if is_instance_valid(floor_node):
 					var smear := _stain(SPATS.pick_random(), hit_at, floor_node)
 					smear.rotation = velocity.angle()

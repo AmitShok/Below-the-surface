@@ -121,6 +121,10 @@ const GENERATED := {
 	&"heartbeat": { "db": -2.0, "voices": 1, "interval": 0.3 },
 	&"sting": { "db": -6.0, "voices": 1, "interval": 1.0 },
 	&"creak": { "db": -14.0, "jitter": 0.2, "voices": 1, "interval": 2.0 },
+	# Gore.
+	&"squelch": { "db": -6.0, "jitter": 0.12, "voices": 3, "interval": 0.05 },
+	&"splat": { "db": -16.0, "jitter": 0.2, "voices": 3, "interval": 0.04 },
+	&"bone_crack": { "db": -9.0, "jitter": 0.15, "voices": 2, "interval": 0.06 },
 }
 
 
@@ -346,6 +350,9 @@ func _build_generated() -> void:
 	_streams[&"heartbeat"] = [_heartbeat()]
 	_streams[&"sting"] = [_sting()]
 	_streams[&"creak"] = [_creak()]
+	_streams[&"squelch"] = [_squelch(1), _squelch(2), _squelch(3)]
+	_streams[&"splat"] = [_splat(4), _splat(5)]
+	_streams[&"bone_crack"] = [_bone_crack(6), _bone_crack(7)]
 
 
 static func _wav(samples: PackedFloat32Array, loop := false) -> AudioStreamWAV:
@@ -440,3 +447,58 @@ func set_drone(level: float) -> void:
 func set_music_pitch(pitch: float) -> void:
 	_music_a.pitch_scale = pitch
 	_music_b.pitch_scale = pitch
+
+
+## Wet, heavy squelch: low-passed noise whose filter closes as it falls,
+## over a dull body thump.
+static func _squelch(seed_value: int) -> AudioStreamWAV:
+	var samples := PackedFloat32Array()
+	samples.resize(int(RATE * 0.38))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var low := 0.0
+	for i in samples.size():
+		var t := float(i) / RATE
+		var cutoff := 0.35 * exp(-t * 9.0) + 0.02
+		low += (rng.randf_range(-1.0, 1.0) - low) * cutoff
+		var gurgle := 1.0 + 0.5 * sin(TAU * (18.0 + seed_value * 3.0) * t)
+		var thump := sin(TAU * (70.0 - t * 90.0) * t) * exp(-t * 14.0)
+		var env := (1.0 - exp(-t * 400.0)) * exp(-t * 7.0)
+		samples[i] = (low * 2.4 * gurgle + thump * 0.7) * env
+	return _wav(samples)
+
+
+## A small wet splat (gore landing).
+static func _splat(seed_value: int) -> AudioStreamWAV:
+	var samples := PackedFloat32Array()
+	samples.resize(int(RATE * 0.12))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var low := 0.0
+	for i in samples.size():
+		var t := float(i) / RATE
+		low += (rng.randf_range(-1.0, 1.0) - low) * 0.25
+		samples[i] = low * 1.8 * exp(-t * 30.0)
+	return _wav(samples)
+
+
+## Two or three dry cracks (bones snapping).
+static func _bone_crack(seed_value: int) -> AudioStreamWAV:
+	var samples := PackedFloat32Array()
+	samples.resize(int(RATE * 0.18))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var cracks := [0.0, 0.035 + rng.randf() * 0.02, 0.09 + rng.randf() * 0.03]
+	var prev := 0.0
+	for i in samples.size():
+		var t := float(i) / RATE
+		var v := 0.0
+		for c in cracks:
+			var dt: float = t - c
+			if dt >= 0.0:
+				v += rng.randf_range(-1.0, 1.0) * exp(-dt * 160.0)
+		# High-pass: crisp, not boomy.
+		var hp := v - prev
+		prev = v
+		samples[i] = hp * 0.9
+	return _wav(samples)
