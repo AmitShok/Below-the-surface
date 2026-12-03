@@ -163,7 +163,8 @@ func _ready() -> void:
 		var here: Node2D = game.call(&"room_node", player.get(&"cell"))
 		var ids := String(args.spawn).split(",", false)
 		for i in ids.size():
-			here.call(&"spawn_enemy", StringName(ids[i]), player.global_position + Vector2.from_angle(-PI * 0.9 + i * 0.6) * 55.0)
+			var parts := ids[i].split(":")
+			here.call(&"spawn_enemy", StringName(parts[0]), player.global_position + Vector2.from_angle(-PI * 0.9 + i * 0.6) * 55.0, parts[1] if parts.size() > 1 else "")
 	await _frames(int(args.get("wait", "90")))
 	if args.has("fire"):
 		Input.action_press(&"shoot")

@@ -543,10 +543,10 @@ func net_room_fight(cell: Vector2i, is_boss := false) -> void:
 		room.net_begin_combat(is_boss)
 
 
-func net_spawn_enemy(cell: Vector2i, id: StringName, node_name: String, local: Vector2) -> void:
+func net_spawn_enemy(cell: Vector2i, id: StringName, node_name: String, local: Vector2, elite := "") -> void:
 	var room := room_node(cell)
 	if room and _enemy(node_name) == null:
-		room.spawn_enemy_local(id, node_name, local, true)
+		room.spawn_enemy_local(id, node_name, local, true, elite)
 
 
 func net_spawn_boss(cell: Vector2i, boss_id: StringName, node_name: String) -> void:

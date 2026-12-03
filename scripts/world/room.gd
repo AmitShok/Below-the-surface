@@ -391,9 +391,14 @@ func _start_fight() -> void:
 			continue
 		budget -= cost
 		picks.append(id)
+	# Elites: rarer early, common deep down.
+	var elite_chance := 0.045 + 0.025 * floor_number
 	for i in picks.size():
 		var spot: Vector2 = spots[i % spots.size()] + Vector2(_rng.randf_range(-3, 3), _rng.randf_range(-3, 3))
-		spawn_enemy(picks[i], global_position + spot)
+		var elite := ""
+		if _rng.randf() < elite_chance:
+			elite = Enemy.ELITES.keys()[_rng.randi() % Enemy.ELITES.size()]
+		spawn_enemy(picks[i], global_position + spot, elite)
 
 
 ## Doors shut (all machines).
@@ -443,13 +448,13 @@ func spawn_boss_local(boss_id: StringName, node_name: String, puppet: bool) -> N
 
 ## Spawns an enemy into this room (also used by bosses and splitters).
 ## Host only - clients get the same enemy through net_spawn_enemy.
-func spawn_enemy(id: StringName, world: Vector2) -> Node2D:
+func spawn_enemy(id: StringName, world: Vector2, elite := "") -> Node2D:
 	if not Net.is_authority():
 		return null
 	var local := to_local(world).clamp(Vector2(24, 26), Geo.ROOM_SIZE - Vector2(24, 18))
 	var node_name: String = game.call(&"net_name", "e")
-	var enemy := spawn_enemy_local(id, node_name, local, false)
-	Net.broadcast(&"net_spawn_enemy", [cell, id, node_name, local])
+	var enemy := spawn_enemy_local(id, node_name, local, false, elite)
+	Net.broadcast(&"net_spawn_enemy", [cell, id, node_name, local, elite])
 	if not combat and not info.cleared:
 		_fight_started = false
 		_begin_combat()
@@ -457,10 +462,11 @@ func spawn_enemy(id: StringName, world: Vector2) -> Node2D:
 	return enemy
 
 
-func spawn_enemy_local(id: StringName, node_name: String, local: Vector2, puppet: bool) -> Node2D:
+func spawn_enemy_local(id: StringName, node_name: String, local: Vector2, puppet: bool, elite := "") -> Node2D:
 	var enemy := Enemy.new()
 	enemy.name = node_name
 	enemy.puppet = puppet
+	enemy.elite = elite
 	enemy.setup(id, self, floor_number)
 	enemy.position = local
 	add_child(enemy)

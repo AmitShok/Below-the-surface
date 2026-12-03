@@ -11,6 +11,12 @@ signal died(enemy: Enemy)
 const HIT_FLASH := preload("res://shaders/hit_flash.gdshader")
 const SHADOW := preload("res://assets/ninja/characters/shadow.png")
 const ACTIVATE_DELAY := 0.7
+## Elite variants: tougher, aura-tinted, and they drop extra loot.
+const ELITES := {
+	"frenzied": { "name": "Frenzied", "color": Color(1.7, 0.45, 0.4), "hp": 1.4, "speed": 1.45, "cooldown": 0.6, "scale": 1.0 },
+	"bloated": { "name": "Bloated", "color": Color(1.35, 1.05, 0.45), "hp": 2.4, "speed": 0.8, "cooldown": 1.0, "scale": 1.3, "death_ring": 12 },
+	"spectral": { "name": "Spectral", "color": Color(0.65, 0.9, 1.7), "hp": 1.6, "speed": 1.15, "cooldown": 0.85, "scale": 1.0 },
+}
 
 var id: StringName
 var def: Dictionary
@@ -19,6 +25,8 @@ var room: Node2D
 var hp := 10.0
 var max_hp := 10.0
 var floor_number := 1
+## "" or a key of ELITES.
+var elite := ""
 
 var _sprite := Sprite2D.new()
 var _body := Node2D.new()
@@ -56,6 +64,8 @@ func setup(enemy_id: StringName, owner_room: Node2D, floor_value: int) -> void:
 	max_hp = float(def.hp) * EnemyDB.hp_scale(floor_value)
 	if Run.omen() == "blood_moon":
 		max_hp *= 1.3
+	if elite != "":
+		max_hp *= float(ELITES[elite].hp)
 	hp = max_hp
 
 
@@ -63,7 +73,8 @@ func _ready() -> void:
 	add_to_group(&"enemies")
 	collision_layer = 4
 	var flying: bool = def.get("flying", false)
-	collision_mask = 1 if flying else (1 | 32 | 64)
+	# Spectral elites drift through rocks and pits like flyers.
+	collision_mask = 1 if flying or elite == "spectral" else (1 | 32 | 64)
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	var shape := CollisionShape2D.new()
 	var circle := CircleShape2D.new()
@@ -76,6 +87,15 @@ func _ready() -> void:
 	_shadow.modulate = Color(1, 1, 1, 0.55)
 	_shadow.position = Vector2(0, -1)
 	add_child(_shadow)
+	if elite != "":
+		# A small light in the elite colour: it reads even on the darkest floors.
+		var aura := PointLight2D.new()
+		aura.texture = Player._light_texture()
+		aura.texture_scale = 0.28
+		aura.color = ELITES[elite].color
+		aura.energy = 1.1
+		aura.position = Vector2(0, -6)
+		add_child(aura)
 	add_child(_body)
 	_body.add_child(_sprite)
 	_sprite.offset = Vector2(0, -8 - (4 if flying else 0))
@@ -148,7 +168,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var player := target()
 	var move := Vector2.ZERO
-	var speed := float(def.speed) * (0.45 if _chill_left > 0.0 else 1.0)
+	var speed := float(def.speed) * (0.45 if _chill_left > 0.0 else 1.0) * (float(ELITES[elite].speed) if elite != "" else 1.0)
 	if _stun_left > 0.0 or player == null:
 		move = Vector2.ZERO
 	else:
@@ -309,7 +329,7 @@ func _burrower(player: Node2D, delta: float) -> Vector2:
 func _maybe_attack(player: Node2D) -> void:
 	if def.attack == "none" or _attack_timer > 0.0:
 		return
-	_attack_timer = float(def.get("cooldown", 2.0)) * randf_range(0.85, 1.2)
+	_attack_timer = float(def.get("cooldown", 2.0)) * randf_range(0.85, 1.2) * (float(ELITES[elite].cooldown) if elite != "" else 1.0)
 	var from := global_position + Vector2(0, -8)
 	var angle := from.direction_to(player.global_position + Vector2(0, -6)).angle()
 	var style := "fire" if def.get("fire", false) else "small"
@@ -371,6 +391,7 @@ func _puppet_tick(delta: float) -> void:
 	velocity = (global_position - before) / maxf(delta, 0.001)
 	_body.visible = _state != "buried"
 	_facing = _net_facing
+	_sprite.self_modulate = _elite_tint(Color.WHITE)
 	if String(def.get("brain", "")) == "stalker":
 		var near := INF
 		for node in get_tree().get_nodes_in_group(&"players"):
@@ -475,6 +496,7 @@ func _tick_status(delta: float) -> void:
 		tint *= Color(0.85, 0.7, 1.5)
 	if def.get("ghost", false):
 		tint.a = 0.75
+	tint = _elite_tint(tint)
 	_sprite.self_modulate = tint
 
 
@@ -487,6 +509,13 @@ func _die(source: Node2D) -> void:
 	Net.broadcast(&"net_enemy_dead", [String(name)])
 	if def.has("death_ring"):
 		_ring(int(def.death_ring), 70.0, "small")
+	if elite != "":
+		if ELITES[elite].has("death_ring"):
+			_ring(int(ELITES[elite].death_ring), 65.0, "big")
+		# Elites leave something worth having.
+		if room:
+			room.call(&"drop_pickup", ["coin5", "heart", "key", "bomb", "armor", "coin5"].pick_random(), global_position)
+		Profile.add("elites")
 	if def.has("spawn_on_death") and room:
 		for i in 2:
 			room.call(&"spawn_enemy", def.spawn_on_death, global_position + Vector2(randf_range(-8, 8), randf_range(-6, 6)))
@@ -548,7 +577,7 @@ func _squash(amount: Vector2) -> void:
 
 
 func _base_scale() -> float:
-	return float(def.get("scale", 1.25 if def.get("big", false) else 1.0))
+	return float(def.get("scale", 1.25 if def.get("big", false) else 1.0)) * (float(ELITES[elite].scale) if elite != "" else 1.0)
 
 
 # --- Newer behaviours -----------------------------------------------------------------
@@ -612,3 +641,15 @@ func is_shielded() -> bool:
 			if (node as Node2D).global_position.distance_to(global_position) < 70.0:
 				return true
 	return false
+
+
+## Elites pulse with their colour (and spectral ones are see-through).
+func _elite_tint(tint: Color) -> Color:
+	if elite == "":
+		return tint
+	var info: Dictionary = ELITES[elite]
+	var pulse := 0.35 + 0.25 * sin(_anim_time * 6.0)
+	var result := tint.lerp(info.color, pulse)
+	if elite == "spectral":
+		result.a = minf(tint.a, 0.55 + 0.15 * sin(_anim_time * 3.0))
+	return result
