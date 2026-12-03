@@ -9,6 +9,7 @@ signal died(boss: Boss)
 
 const HIT_FLASH := preload("res://shaders/hit_flash.gdshader")
 const B := "res://assets/ninja/bosses/"
+const A := "res://assets/art/bosses/"
 const SHADOW := preload("res://assets/ninja/characters/shadow.png")
 
 const LOOKS := {
@@ -16,6 +17,14 @@ const LOOKS := {
 	&"giant_spirit": { "idle": [B + "giant_spirit_idle.png", Vector2i(50, 50), 5], "move": [B + "giant_spirit_idle.png", Vector2i(50, 50), 5], "foot": 4, "flying": true },
 	&"red_samurai": { "idle": [B + "red_samurai_idle.png", Vector2i(48, 48), 12], "move": [B + "red_samurai_walk.png", Vector2i(48, 48), 12], "foot": 4 },
 	&"demon_cyclop": { "idle": [B + "demon_cyclop_idle.png", Vector2i(50, 50), 5], "move": [B + "demon_cyclop_walk.png", Vector2i(50, 50), 6], "foot": 3 },
+	# Our own bosses (art_src/tools/build_bosses.lua). center = shot origin height,
+	# radius = how wide they are to bullets.
+	&"brood_mother": { "idle": [A + "brood_mother_idle.png", Vector2i(56, 42), 4], "move": [A + "brood_mother_walk.png", Vector2i(56, 42), 4], "foot": 3, "center": -14.0, "radius": 18.0, "faces_left": true },
+	&"bone_colossus": { "idle": [A + "bone_colossus_idle.png", Vector2i(50, 52), 4], "move": [A + "bone_colossus_idle.png", Vector2i(50, 52), 4], "foot": 3, "center": -32.0, "radius": 16.0 },
+	&"drowned_one": { "idle": [A + "drowned_one_idle.png", Vector2i(54, 52), 4], "move": [A + "drowned_one_idle.png", Vector2i(54, 52), 4], "foot": 4, "flying": true, "center": -32.0, "radius": 16.0 },
+	&"flesh_amalgam": { "idle": [A + "flesh_amalgam_idle.png", Vector2i(58, 50), 4], "move": [A + "flesh_amalgam_idle.png", Vector2i(58, 50), 4], "foot": 3, "center": -22.0, "radius": 20.0 },
+	&"the_hanged": { "idle": [A + "the_hanged_idle.png", Vector2i(34, 62), 4], "move": [A + "the_hanged_idle.png", Vector2i(34, 62), 4], "foot": 3, "flying": true, "center": -38.0, "radius": 12.0 },
+	&"the_maw": { "idle": [A + "the_maw_idle.png", Vector2i(66, 58), 4], "move": [A + "the_maw_idle.png", Vector2i(66, 58), 4], "foot": 3, "center": -26.0, "radius": 24.0 },
 }
 
 var id: StringName
@@ -48,7 +57,7 @@ func setup(boss_id: StringName, owner_room: Node2D, floor_value: int) -> void:
 	id = boss_id
 	room = owner_room
 	floor_number = floor_value
-	max_hp = float(EnemyDB.BOSS_INFO[boss_id].hp)
+	max_hp = EnemyDB.boss_hp(boss_id, floor_value)
 	hp = max_hp
 
 
@@ -61,9 +70,9 @@ func _ready() -> void:
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	var shape := CollisionShape2D.new()
 	var circle := CircleShape2D.new()
-	circle.radius = 12.0
+	circle.radius = clampf(float(look.get("radius", 16.0)) * 0.8, 10.0, 20.0)
 	shape.shape = circle
-	shape.position = Vector2(0, -12)
+	shape.position = Vector2(0, minf(-12.0, float(look.get("center", -14.0)) * 0.7))
 	add_child(shape)
 	var shadow := Sprite2D.new()
 	shadow.texture = SHADOW
@@ -83,6 +92,14 @@ func _ready() -> void:
 	_flash.shader = HIT_FLASH
 	_sprite.material = _flash
 	_body.add_child(_sprite)
+	# A dim, menacing light of its own so it reads in the dark deep floors.
+	var glow := PointLight2D.new()
+	glow.texture = Player._light_texture()
+	glow.texture_scale = 0.9 + float(look.get("radius", 16.0)) * 0.02
+	glow.color = Color(1.0, 0.45, 0.4)
+	glow.energy = 0.55 + floor_number * 0.05
+	glow.position = Vector2(0, float(look.get("center", -14.0)))
+	_body.add_child(glow)
 	_move_target = global_position
 	Events.boss_spawned.emit(self)
 	Events.boss_health_changed.emit(hp, max_hp)
@@ -95,7 +112,7 @@ func can_be_hit() -> bool:
 
 
 func hit_radius() -> float:
-	return 16.0
+	return float(LOOKS[id].get("radius", 16.0))
 
 
 func display_name() -> String:
@@ -136,7 +153,7 @@ func _physics_process(delta: float) -> void:
 		velocity = to.normalized() * speed
 	move_and_slide()
 	if velocity.x != 0.0:
-		_sprite.flip_h = velocity.x < 0.0
+		_sprite.flip_h = (velocity.x < 0.0) != bool(LOOKS[id].get("faces_left", false))
 	if LOOKS[id].get("flying", false):
 		_body.position.y = sin(_time * 2.0) * 3.0
 	_contact_all()
@@ -199,6 +216,18 @@ func _patterns() -> Array:
 			return [_samurai_dash, _samurai_waves, _samurai_dash, _samurai_wall]
 		&"demon_cyclop":
 			return [_cyclop_stream, _cyclop_spirals, _cyclop_rings, _cyclop_summon]
+		&"brood_mother":
+			return [_brood_skitter, _brood_eggs, _brood_web, _brood_skitter]
+		&"bone_colossus":
+			return [_bone_slam, _bone_fans, _bone_rain, _bone_skulls]
+		&"drowned_one":
+			return [_drowned_tentacles, _drowned_ink, _drowned_dive]
+		&"flesh_amalgam":
+			return [_flesh_pulse, _flesh_spew, _flesh_crawl, _flesh_split]
+		&"the_hanged":
+			return [_hanged_swing, _hanged_whispers, _hanged_drop]
+		&"the_maw":
+			return [_maw_vomit, _maw_inhale, _maw_teeth, _maw_spit]
 	return [_slime_spit]
 
 
@@ -211,7 +240,7 @@ func _alive() -> bool:
 
 
 func _center() -> Vector2:
-	return global_position + Vector2(0, -14)
+	return global_position + Vector2(0, float(LOOKS[id].get("center", -14.0)))
 
 
 func _aim_angle() -> float:
@@ -564,3 +593,344 @@ func _die() -> void:
 		Events.boss_died.emit(self)
 		died.emit(self)
 		queue_free())
+
+
+# --- Shared helpers for the newer bosses --------------------------------------------
+
+func _room_origin() -> Vector2:
+	return room.global_position if room else Vector2.ZERO
+
+
+## A warning circle on the floor, then a burst of bullets from that spot.
+func _delayed_burst(at: Vector2, delay: float, count: int, speed: float, style := "small") -> void:
+	Fx.summon_ring(at, delay, Color(0.7, 0.08, 0.1, 0.9))
+	await _wait(delay)
+	if not _alive():
+		return
+	Blood.spray(at, Vector2.ZERO, 6, room, PI, 1.0)
+	for i in count:
+		EnemyBullet.fire(at, TAU * i / count + randf() * 0.3, speed, style)
+	Sound.play(&"enemy_fire", at)
+
+
+func _player_spot() -> Vector2:
+	var player := target()
+	return player.global_position if player else _random_spot()
+
+
+# --- The Brood Mother -----------------------------------------------------------------
+
+func _brood_skitter() -> void:
+	# Scuttles to a new spot, dropping a trail of slow eggs-bullets.
+	_sprite.play(&"move")
+	_move_target = _random_spot(60.0)
+	_move_speed = 120.0 if phase == 1 else 160.0
+	Sound.play(&"charge", global_position, 1.4)
+	for i in 10:
+		await _wait(0.08)
+		if not _alive():
+			return
+		EnemyBullet.fire(global_position + Vector2(0, -6), randf() * TAU, 18.0, "small", { "life": 3.0 })
+	_move_speed = 0.0
+	_sprite.play(&"idle")
+	_fan(5 if phase == 1 else 7, 1.0, 95.0, "small")
+
+
+func _brood_eggs() -> void:
+	# Lays eggs around the player that hatch into bullet bursts (and, enraged, spiders).
+	_squash(Vector2(1.25, 0.8), 0.3)
+	Sound.play(&"spawn", global_position)
+	var spots := []
+	for i in (3 if phase == 1 else 4):
+		spots.append(_player_spot() + Vector2.from_angle(randf() * TAU) * randf_range(20.0, 55.0))
+	for spot in spots:
+		_delayed_burst(spot, 0.9, 8, 70.0)
+	await _wait(1.0)
+	if phase == 2 and room and _alive():
+		room.call(&"spawn_enemy", &"spider", spots[0])
+		room.call(&"spawn_enemy", &"spider", spots[1])
+	await _wait(0.4)
+
+
+func _brood_web() -> void:
+	for wave in (2 if phase == 1 else 3):
+		if not _alive():
+			return
+		_fan(9, 1.6, 55.0, "orb")
+		Sound.play(&"enemy_shoot", global_position, 0.8)
+		await _wait(0.6)
+
+
+# --- The Bone Colossus ------------------------------------------------------------------
+
+func _bone_slam() -> void:
+	_squash(Vector2(0.8, 1.25), 0.3)
+	await _wait(0.35)
+	if not _alive():
+		return
+	_squash(Vector2(1.4, 0.65), 0.3)
+	Events.screen_shake.emit(0.5)
+	Sound.play(&"rock_break", global_position)
+	Fx.dust(global_position + Vector2(-14, 0))
+	Fx.dust(global_position + Vector2(14, 0))
+	_ring(16, 75.0, "big", randf() * TAU)
+	await _wait(0.3)
+	if _alive():
+		_ring(16, 55.0, "big", randf() * TAU)
+	if phase == 2:
+		await _wait(0.3)
+		if _alive():
+			_ring(24, 90.0, "small", randf() * TAU)
+
+
+func _bone_fans() -> void:
+	for wave in (3 if phase == 1 else 4):
+		if not _alive():
+			return
+		_fan(7 if wave % 2 == 0 else 6, 1.4, 105.0, "big")
+		Sound.play(&"enemy_shoot", global_position)
+		await _wait(0.45)
+
+
+func _bone_rain() -> void:
+	# Bones rain down from the ceiling across the room.
+	var origin := _room_origin()
+	Sound.play(&"enemy_alert", global_position)
+	for i in (22 if phase == 1 else 34):
+		if not _alive():
+			return
+		var x := origin.x + randf_range(Geo.WALL + 8.0, Geo.ROOM_W - Geo.WALL - 8.0)
+		EnemyBullet.fire(Vector2(x, origin.y + Geo.WALL + 4.0), PI * 0.5 + randf_range(-0.1, 0.1), 70.0 + randf() * 30.0, "big")
+		await _wait(0.07)
+
+
+func _bone_skulls() -> void:
+	if room == null:
+		return
+	Sound.play(&"spawn", global_position)
+	for i in (2 if phase == 1 else 3):
+		room.call(&"spawn_enemy", &"skull", _random_spot(50.0))
+	_ring(6, 45.0, "orb", randf() * TAU, { "homing": 0.8, "life": 4.0 })
+	await _wait(0.9)
+
+
+# --- The Drowned One --------------------------------------------------------------------
+
+func _drowned_tentacles() -> void:
+	# Curling arms of bullets that bend as they fly.
+	var spin := randf() * TAU
+	var arms := 4 if phase == 1 else 6
+	for i in 18:
+		if not _alive():
+			return
+		spin += 0.18
+		for arm in arms:
+			EnemyBullet.fire(_center(), spin + TAU * arm / arms, 70.0, "small", { "turn": 0.9 if arm % 2 == 0 else -0.9 })
+		if i % 3 == 0:
+			Sound.play(&"enemy_shoot", global_position, 0.7)
+		await _wait(0.11)
+
+
+func _drowned_ink() -> void:
+	for i in (2 if phase == 1 else 3):
+		if not _alive():
+			return
+		_squash(Vector2(1.25, 0.8), 0.25)
+		_ring(18, 45.0, "orb", randf() * TAU, { "accel": 25.0 })
+		Sound.play(&"enemy_fire", global_position, 0.7)
+		await _wait(0.7)
+
+
+func _drowned_dive() -> void:
+	# Sinks out of sight and surfaces near you.
+	create_tween().tween_property(_body, "modulate:a", 0.0, 0.4)
+	await _wait(0.45)
+	if not _alive():
+		return
+	collision_layer = 0
+	var spot := _player_spot() + Vector2.from_angle(randf() * TAU) * 70.0
+	var origin := _room_origin()
+	spot = spot.clamp(origin + Vector2(48, 48), origin + Geo.ROOM_SIZE - Vector2(48, 40))
+	Fx.summon_ring(spot, 0.6, Color(0.2, 0.6, 0.6, 0.9))
+	await _wait(0.6)
+	if not _alive():
+		return
+	global_position = spot
+	_move_target = spot
+	collision_layer = 4
+	create_tween().tween_property(_body, "modulate:a", 1.0, 0.2)
+	Blood.spray(_center(), Vector2.ZERO, 8, room, PI, 1.2)
+	_ring(14 if phase == 1 else 20, 80.0, "big", randf() * TAU)
+
+
+# --- The Amalgam -------------------------------------------------------------------------
+
+func _flesh_pulse() -> void:
+	for beat in (3 if phase == 1 else 4):
+		if not _alive():
+			return
+		Sound.play(&"heartbeat", global_position)
+		_squash(Vector2(1.2, 1.2), 0.2)
+		_ring(18, 65.0, "big", beat * 0.17)
+		Blood.spray(_center(), Vector2.ZERO, 5, room, PI, 1.0)
+		await _wait(0.55)
+
+
+func _flesh_spew() -> void:
+	for i in (20 if phase == 1 else 30):
+		if not _alive():
+			return
+		EnemyBullet.fire(_center(), _aim_angle() + sin(i * 0.6) * 0.45, 100.0, "big")
+		if i % 4 == 0:
+			Sound.play(&"enemy_shoot", global_position, 0.6)
+			Blood.spray(_center(), Vector2.from_angle(_aim_angle()), 3, room)
+		await _wait(0.08)
+
+
+func _flesh_crawl() -> void:
+	var player := target()
+	if player:
+		_move_target = global_position.lerp(player.global_position, 0.5)
+		_move_speed = 26.0
+	var spin := 0.0
+	for i in 24:
+		if not _alive():
+			return
+		spin += 0.3
+		EnemyBullet.fire(_center(), spin, 60.0, "small")
+		EnemyBullet.fire(_center(), spin + PI, 60.0, "small")
+		await _wait(0.09)
+	_move_speed = 0.0
+
+
+func _flesh_split() -> void:
+	if room == null:
+		return
+	Sound.play(&"spawn", global_position)
+	Blood.burst(global_position, Vector2.ZERO, room, true)
+	var kinds := [&"larva", &"slime"] if phase == 1 else [&"larva", &"larva", &"beast"]
+	for kind in kinds:
+		room.call(&"spawn_enemy", kind, global_position + Vector2.from_angle(randf() * TAU) * 30.0)
+	await _wait(1.0)
+
+
+# --- The Hanged --------------------------------------------------------------------------
+
+func _hanged_swing() -> void:
+	# Swings across the room on its rope, dropping a curtain of bullets.
+	var origin := _room_origin()
+	var left := origin.x + 60.0
+	var right := origin.x + Geo.ROOM_W - 60.0
+	var y := global_position.y
+	for leg in 2:
+		_move_target = Vector2(right if global_position.x < origin.x + Geo.ROOM_W * 0.5 else left, y)
+		_move_speed = 110.0 if phase == 1 else 150.0
+		for i in 14:
+			await _wait(0.08)
+			if not _alive():
+				return
+			EnemyBullet.fire(_center() + Vector2(0, 20), PI * 0.5 + randf_range(-0.2, 0.2), 70.0, "small")
+	_move_speed = 0.0
+
+
+func _hanged_whispers() -> void:
+	Sound.play(&"whisper", global_position)
+	for wave in (2 if phase == 1 else 3):
+		if not _alive():
+			return
+		_fan(5, 1.2, 40.0, "orb")
+		_ring(8, 35.0, "orb", randf() * TAU, { "homing": 1.1, "life": 4.0 })
+		await _wait(0.8)
+
+
+func _hanged_drop() -> void:
+	# Vanishes, then hangs right above you and bursts in a cross.
+	create_tween().tween_property(_body, "modulate:a", 0.0, 0.3)
+	Sound.play(&"sting", global_position)
+	await _wait(0.4)
+	if not _alive():
+		return
+	collision_layer = 0
+	var origin := _room_origin()
+	var spot := (_player_spot() + Vector2(0, -50)).clamp(origin + Vector2(40, 60), origin + Geo.ROOM_SIZE - Vector2(40, 30))
+	global_position = spot
+	_move_target = spot
+	await _wait(0.5)
+	if not _alive():
+		return
+	collision_layer = 4
+	create_tween().tween_property(_body, "modulate:a", 1.0, 0.15)
+	Events.screen_shake.emit(0.3)
+	for arm in (4 if phase == 1 else 8):
+		var angle := TAU * arm / (4 if phase == 1 else 8) + PI * 0.25
+		for step in 4:
+			EnemyBullet.fire(_center(), angle, 50.0 + step * 18.0, "big")
+
+
+# --- The Maw (final boss) -----------------------------------------------------------------
+
+func _maw_vomit() -> void:
+	for wave in (4 if phase == 1 else 6):
+		if not _alive():
+			return
+		_squash(Vector2(1.15, 0.9), 0.2)
+		var angle := _aim_angle()
+		for i in 9:
+			var t := (i / 8.0) - 0.5
+			EnemyBullet.fire(_center(), angle + t * 1.1, 85.0 + randf() * 25.0, "fire" if i % 2 == 0 else "big")
+		Blood.spray(_center(), Vector2.from_angle(angle), 6, room, 0.5, 1.6)
+		Sound.play(&"enemy_fire", global_position, 0.6)
+		await _wait(0.4)
+
+
+func _maw_inhale() -> void:
+	# It breathes in: everyone nearby is dragged towards the teeth while
+	# rings close in. (Local players are pulled on their own machine.)
+	Sound.play(&"boss_alert", global_position, 0.6)
+	var t := 0.0
+	var ring_left := 0.0
+	while t < (2.0 if phase == 1 else 2.8):
+		if not _alive():
+			return
+		var delta := get_physics_process_delta_time()
+		t += delta
+		ring_left -= delta
+		for node in get_tree().get_nodes_in_group(&"players"):
+			var player := node as Node2D
+			if player.get(&"is_local") and player.call(&"is_alive") and player.get(&"cell") == room.get(&"cell"):
+				var pull := player.global_position.direction_to(global_position) * 34.0 * delta
+				player.global_position += pull
+		if ring_left <= 0.0:
+			ring_left = 0.6
+			_ring(14, 60.0, "small", randf() * TAU)
+		await get_tree().physics_frame
+	_squash(Vector2(1.3, 0.75), 0.3)
+	_ring(24, 90.0, "big", randf() * TAU)
+
+
+func _maw_teeth() -> void:
+	# Two walls of teeth close in from both sides, each with a gap.
+	var origin := _room_origin()
+	for side in 2:
+		var gap := randi_range(2, 8)
+		for row in 11:
+			if abs(row - gap) <= 1:
+				continue
+			var y := origin.y + Geo.WALL + row * 16 + 8
+			var x := origin.x + (Geo.WALL + 6.0 if side == 0 else Geo.ROOM_W - Geo.WALL - 6.0)
+			EnemyBullet.fire(Vector2(x, y), 0.0 if side == 0 else PI, 60.0 if phase == 1 else 75.0, "big")
+		Sound.play(&"enemy_alert", global_position)
+		await _wait(0.9)
+		if not _alive():
+			return
+
+
+func _maw_spit() -> void:
+	if room == null:
+		return
+	Sound.play(&"spawn", global_position)
+	var kinds := [&"larva", &"skull"] if phase == 1 else [&"beast", &"skull", &"larva"]
+	for kind in kinds:
+		room.call(&"spawn_enemy", kind, _center() + Vector2.from_angle(randf_range(0.3, PI - 0.3)) * 40.0)
+	_ring(10, 50.0, "orb", randf() * TAU, { "homing": 0.6, "life": 4.0 })
+	await _wait(0.8)

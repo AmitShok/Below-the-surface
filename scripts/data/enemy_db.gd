@@ -29,13 +29,32 @@ const ENEMIES := {
 	&"larva": { "name": "Larva", "sheet": M + "larva.png", "hp": 26.0, "speed": 22.0, "brain": "chaser", "attack": "none", "cost": 3, "min_floor": 2, "spawn_on_death": &"bat" },
 }
 
-## Floor boss order. Phase thresholds and patterns live in boss.gd.
+## Bosses. Each floor has a pool; the floor seed picks one (so co-op machines
+## agree and every run differs). Patterns and looks live in boss.gd.
+## toughness scales the floor's boss HP (FLOOR_BOSS_HP).
 const BOSSES := [&"giant_slime", &"giant_spirit", &"red_samurai", &"demon_cyclop"]
+const BOSS_POOLS := [
+	[&"giant_slime", &"brood_mother"],
+	[&"giant_spirit", &"bone_colossus", &"brood_mother"],
+	[&"drowned_one", &"red_samurai", &"bone_colossus"],
+	[&"demon_cyclop", &"red_samurai", &"drowned_one"],
+	[&"flesh_amalgam", &"the_hanged", &"demon_cyclop"],
+	[&"the_hanged", &"flesh_amalgam", &"giant_spirit"],
+	[&"the_maw"],
+]
+const FLOOR_BOSS_HP := [420.0, 620.0, 820.0, 1100.0, 1400.0, 1750.0, 2600.0]
+const A := "res://assets/art/bosses/"
 const BOSS_INFO := {
-	&"giant_slime": { "name": "Gloop, the Hungry", "hp": 420.0, "face": "res://assets/ninja/bosses/GiantSlime_face.png" },
-	&"giant_spirit": { "name": "The Hollow Wraith", "hp": 620.0, "face": "res://assets/ninja/bosses/GiantSpirit_face.png" },
-	&"red_samurai": { "name": "Akaoni, Red Blade", "hp": 820.0, "face": "res://assets/ninja/bosses/GiantRedSamurai_face.png" },
-	&"demon_cyclop": { "name": "The Eye Below", "hp": 1100.0, "face": "res://assets/ninja/bosses/DemonCyclop_face.png" },
+	&"giant_slime": { "name": "Gloop, the Hungry", "toughness": 1.0, "face": "res://assets/ninja/bosses/GiantSlime_face.png" },
+	&"giant_spirit": { "name": "The Hollow Wraith", "toughness": 1.0, "face": "res://assets/ninja/bosses/GiantSpirit_face.png" },
+	&"red_samurai": { "name": "Akaoni, Red Blade", "toughness": 1.0, "face": "res://assets/ninja/bosses/GiantRedSamurai_face.png" },
+	&"demon_cyclop": { "name": "The Eye Below", "toughness": 1.0, "face": "res://assets/ninja/bosses/DemonCyclop_face.png" },
+	&"brood_mother": { "name": "The Brood Mother", "toughness": 0.95, "face": A + "brood_mother_idle.png", "face_rect": Rect2(4, 8, 34, 34) },
+	&"bone_colossus": { "name": "The Bone Colossus", "toughness": 1.05, "face": A + "bone_colossus_idle.png", "face_rect": Rect2(8, 0, 34, 34) },
+	&"drowned_one": { "name": "The Drowned One", "toughness": 1.0, "face": A + "drowned_one_idle.png", "face_rect": Rect2(10, 2, 34, 34) },
+	&"flesh_amalgam": { "name": "The Amalgam", "toughness": 1.1, "face": A + "flesh_amalgam_idle.png", "face_rect": Rect2(10, 6, 38, 38) },
+	&"the_hanged": { "name": "The Hanged", "toughness": 0.95, "face": A + "the_hanged_idle.png", "face_rect": Rect2(2, 8, 30, 30) },
+	&"the_maw": { "name": "The Maw", "toughness": 1.0, "face": A + "the_maw_idle.png", "face_rect": Rect2(6, 6, 54, 50) },
 }
 
 
@@ -55,3 +74,34 @@ static func pool(floor_number: int) -> Array[StringName]:
 
 static func hp_scale(floor_number: int) -> float:
 	return 1.0 + 0.3 * (floor_number - 1)
+
+
+## The boss waiting on `floor_number`, picked from its pool by the floor seed.
+## Tests / screenshots only: force this boss everywhere.
+static var forced_boss: StringName = &""
+
+
+static func boss_for_floor(floor_number: int, floor_seed: int) -> StringName:
+	if forced_boss != &"":
+		return forced_boss
+	var pool: Array = BOSS_POOLS[clampi(floor_number - 1, 0, BOSS_POOLS.size() - 1)]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([floor_seed, "boss"])
+	return pool[rng.randi() % pool.size()]
+
+
+static func boss_hp(boss_id: StringName, floor_number: int) -> float:
+	var base: float = FLOOR_BOSS_HP[clampi(floor_number - 1, 0, FLOOR_BOSS_HP.size() - 1)]
+	return base * float(BOSS_INFO[boss_id].get("toughness", 1.0))
+
+
+## Portrait for the boss bar: the pack's face art, or a crop of our own sheets.
+static func boss_face(boss_id: StringName) -> Texture2D:
+	var info: Dictionary = BOSS_INFO[boss_id]
+	var tex: Texture2D = load(info.face)
+	if not info.has("face_rect"):
+		return tex
+	var atlas := AtlasTexture.new()
+	atlas.atlas = tex
+	atlas.region = info.face_rect
+	return atlas

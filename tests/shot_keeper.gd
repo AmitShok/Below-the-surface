@@ -121,6 +121,8 @@ func _ready() -> void:
 	var entries := []
 	for i in count:
 		entries.append({ "character": args.get("hero", heroes[i]) if i == 0 else heroes[i], "device": -1 if i == 0 else i - 1 })
+	if args.has("boss"):
+		EnemyDB.forced_boss = StringName(args.boss)
 	Run.start_new(entries, int(args.get("seed", "12345")))
 	Run.floor_number = int(args.get("floor", "1"))
 	get_tree().change_scene_to_file("res://scenes/game.tscn")

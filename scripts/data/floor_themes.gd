@@ -39,12 +39,27 @@ const THEMES := [
 		"music": &"floor_4", "ambience": 0.9, "pit_chance": 0.5,
 		"dread": 1.0, "grain": 0.06, "desaturate": 0.55, "aberration": 2.2, "tint": Color(1.12, 0.78, 0.78), "distort": 0.6,
 		"eyes": 5, "figures": 0.55, "blackout": 22.0, "heartbeat": 1.6, "blood": 7, "scrawls": 0.45, "jumpscare": 0.55, "music_pitch": 0.85 },
+	{ "name": "The Rot Gardens", "wall": 3, "floor": Vector2i(20, 8), "wall_tint": Color(0.5, 0.58, 0.42), "floor_tint": Color(0.55, 0.62, 0.45),
+		"ambient": Color(0.1, 0.13, 0.08), "light": 0.9, "fog": 0.07, "fog_tint": Color(0.6, 0.85, 0.4), "whispers": 8.0,
+		"music": &"floor_5", "ambience": 0.9, "pit_chance": 0.45,
+		"dread": 1.0, "grain": 0.065, "desaturate": 0.5, "aberration": 2.4, "tint": Color(0.9, 1.08, 0.82), "distort": 0.65,
+		"eyes": 6, "figures": 0.6, "blackout": 20.0, "heartbeat": 1.5, "blood": 8, "scrawls": 0.5, "jumpscare": 0.6, "music_pitch": 0.84 },
+	{ "name": "The Flesh Halls", "wall": 1, "floor": Vector2i(20, 14), "wall_tint": Color(0.75, 0.38, 0.42), "floor_tint": Color(0.85, 0.45, 0.48),
+		"ambient": Color(0.12, 0.04, 0.05), "light": 0.88, "fog": 0.07, "fog_tint": Color(1.0, 0.3, 0.35), "whispers": 7.0,
+		"music": &"floor_6", "ambience": 0.95, "pit_chance": 0.5,
+		"dread": 1.0, "grain": 0.07, "desaturate": 0.45, "aberration": 2.6, "tint": Color(1.15, 0.75, 0.78), "distort": 0.7,
+		"eyes": 7, "figures": 0.65, "blackout": 18.0, "heartbeat": 1.3, "blood": 10, "scrawls": 0.55, "jumpscare": 0.65, "music_pitch": 0.8 },
+	{ "name": "The Abyss", "wall": 2, "floor": Vector2i(20, 14), "wall_tint": Color(0.32, 0.28, 0.4), "floor_tint": Color(0.38, 0.34, 0.46),
+		"ambient": Color(0.05, 0.04, 0.08), "light": 0.82, "fog": 0.09, "fog_tint": Color(0.55, 0.4, 0.9), "whispers": 6.0,
+		"music": &"floor_7", "ambience": 1.0, "pit_chance": 0.6,
+		"dread": 1.0, "grain": 0.075, "desaturate": 0.6, "aberration": 3.0, "tint": Color(0.92, 0.82, 1.12), "distort": 0.8,
+		"eyes": 8, "figures": 0.75, "blackout": 15.0, "heartbeat": 1.1, "blood": 12, "scrawls": 0.65, "jumpscare": 0.75, "music_pitch": 0.74 },
 ]
 
-const FLOOR_COUNT := 4
+const FLOOR_COUNT := 7
 
 ## Written on floors in blood (deeper floors).
-const SCRAWLS := ["GET OUT", "TURN BACK", "IT SEES YOU", "NO ESCAPE", "DEEPER", "HELP ME", "DON'T LOOK", "BEHIND YOU", "IT'S AWAKE", "WE STAYED"]
+const SCRAWLS := ["GET OUT", "TURN BACK", "IT SEES YOU", "NO ESCAPE", "DEEPER", "HELP ME", "DON'T LOOK", "BEHIND YOU", "IT'S AWAKE", "WE STAYED", "IT HUNGERS", "NO LIGHT HERE", "YOU WERE HERE BEFORE", "KEEP DIGGING"]
 
 
 static func get_theme(floor_number: int) -> Dictionary:

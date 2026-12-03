@@ -9,7 +9,7 @@ const STYLES := {
 	"small": { "tex": "res://assets/art/bullets/enemy.png", "radius": 2.5, "tint": Color(1.6, 1.0, 1.1) },
 	"big": { "tex": "res://assets/art/bullets/enemy_big.png", "radius": 3.5, "tint": Color(1.6, 1.0, 1.1) },
 	"fire": { "tex": "res://assets/art/bullets/enemy_fire.png", "radius": 2.5, "tint": Color(1.8, 1.3, 0.9) },
-	"orb": { "tex": "res://assets/ninja/fx/energy_ball.png", "radius": 4.0, "tint": Color(1.3, 1.8, 2.0), "frames": 4 },
+	"orb": { "tex": "res://assets/ninja/fx/energy_ball.png", "radius": 4.0, "tint": Color(0.8, 0.55, 1.0), "frames": 4 },
 	"fireball": { "tex": "res://assets/ninja/fx/fireball.png", "radius": 4.0, "tint": Color(1.8, 1.4, 1.0), "frames": 4 },
 }
 

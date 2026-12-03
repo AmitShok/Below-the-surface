@@ -108,6 +108,10 @@ func _ready() -> void:
 		big.add_theme_constant_override(&"shadow_offset_y", 2)
 	_synergy.text = "SYNERGY!"
 	_floor_sub.add_theme_color_override(&"font_color", Color("b3957f"))
+	# Faces vary in size (pack art 38px, our crops larger): fit them to 38x38.
+	_boss_face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_boss_face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_boss_face.size = Vector2(38, 38)
 	_boss_face.modulate.a = 0.0
 	_root.add_child(_boss_face)
 	_combo.draw.connect(_draw_combo)
@@ -257,7 +261,7 @@ func _on_boss_spawned(boss: Node2D) -> void:
 	_boss_shown = 0.0
 	_boss_bar.visible = true
 	_boss_intro.text = _boss_name.to_upper()
-	_boss_face.texture = load(EnemyDB.BOSS_INFO[boss.get(&"id")].face)
+	_boss_face.texture = EnemyDB.boss_face(boss.get(&"id"))
 	_fade(_boss_intro, 0.2, 1.4, 0.4)
 	_fade(_boss_face, 0.2, 1.4, 0.4)
 

@@ -71,14 +71,21 @@ func _test_enemies() -> void:
 		var def: Dictionary = EnemyDB.ENEMIES[id]
 		_check(ResourceLoader.exists(def.sheet), "enemy sheet %s" % id)
 		_check(def.brain in ["chaser", "hopper", "flyer", "turret", "gunner", "charger", "burrower", "spinner"], "enemy brain %s" % id)
-	for floor_number in range(1, 5):
+	for floor_number in range(1, FloorThemes.FLOOR_COUNT + 1):
 		_check(not EnemyDB.pool(floor_number).is_empty(), "enemy pool floor %d" % floor_number)
-	for id in EnemyDB.BOSSES:
+	for pool in EnemyDB.BOSS_POOLS:
+		for id in pool:
+			_check(EnemyDB.BOSS_INFO.has(id), "boss pool entry %s has info" % id)
+	_check(EnemyDB.BOSS_POOLS.size() == FloorThemes.FLOOR_COUNT, "a boss pool per floor")
+	_check(FloorThemes.THEMES.size() == FloorThemes.FLOOR_COUNT, "a theme per floor")
+	for theme in FloorThemes.THEMES:
+		_check(Sound.MUSIC.has(theme.music), "music for %s" % theme.name)
+	for id in EnemyDB.BOSS_INFO:
 		_check(Boss.LOOKS.has(id), "boss look %s" % id)
 		for anim in ["idle", "move"]:
 			_check(ResourceLoader.exists(Boss.LOOKS[id][anim][0]), "boss sheet %s %s" % [id, anim])
 		_check(ResourceLoader.exists(EnemyDB.BOSS_INFO[id].face), "boss face %s" % id)
-	print("enemies: %d  bosses: %d" % [EnemyDB.ENEMIES.size(), EnemyDB.BOSSES.size()])
+	print("enemies: %d  bosses: %d" % [EnemyDB.ENEMIES.size(), EnemyDB.BOSS_INFO.size()])
 
 
 func _test_synergies() -> void:

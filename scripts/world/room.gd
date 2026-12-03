@@ -376,7 +376,7 @@ func mark_visited() -> void:
 func _start_fight() -> void:
 	_begin_combat()
 	Net.broadcast(&"net_room_fight", [cell])
-	var budget := 3 + floor_number * 2 + _rng.randi_range(0, 2) + mini(info.distance, 4) / 2
+	var budget := 3 + mini(floor_number, 5) * 2 + _rng.randi_range(0, 2) + mini(info.distance, 4) / 2
 	# Co-op: a few more enemies per extra player.
 	budget += (Run.players.size() - 1) * (2 + floor_number)
 	var pool := EnemyDB.pool(floor_number)
@@ -419,7 +419,7 @@ func _start_boss() -> void:
 	_begin_combat()
 	Net.broadcast(&"net_room_fight", [cell, true])
 	Sound.play(&"boss_alert")
-	var boss_id: StringName = EnemyDB.BOSSES[clampi(floor_number - 1, 0, EnemyDB.BOSSES.size() - 1)]
+	var boss_id: StringName = EnemyDB.boss_for_floor(floor_number, Run.floor_seed())
 	var node_name: String = game.call(&"net_name", "boss")
 	spawn_boss_local(boss_id, node_name, false)
 	Net.broadcast(&"net_spawn_boss", [cell, boss_id, node_name])
