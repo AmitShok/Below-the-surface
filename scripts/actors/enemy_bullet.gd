@@ -33,6 +33,8 @@ var _dying := false
 ## The room this bullet was fired in; it never flies on into another one
 ## (co-op: a door left passable for a mid-fight join can't leak bullets).
 var _cell := Vector2i.ZERO
+## Broken Watch: every enemy bullet hangs in the air until this time (msec).
+static var frozen_until := 0
 
 
 ## Central spawn point for every enemy bullet (online play later only has to
@@ -113,6 +115,8 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	if _dying:
+		return
+	if Time.get_ticks_msec() < frozen_until:
 		return
 	if turn != 0.0:
 		velocity = velocity.rotated(turn * delta)

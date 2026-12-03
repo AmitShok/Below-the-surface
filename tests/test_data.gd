@@ -95,7 +95,7 @@ func _test_synergies() -> void:
 	for id in SynergyDB.SYNERGIES:
 		var def: Dictionary = SynergyDB.SYNERGIES[id]
 		for need in def.needs:
-			_check(ItemDB.ITEMS.has(need) or GunDB.GUNS.has(need), "synergy %s needs unknown %s" % [id, need])
+			_check(ItemDB.ITEMS.has(need) or GunDB.GUNS.has(need) or TrinketDB.TRINKETS.has(need), "synergy %s needs unknown %s" % [id, need])
 		if def.has("gun"):
 			_check(GunDB.GUNS.has(def.gun), "synergy gun %s" % id)
 	print("synergies: %d" % SynergyDB.SYNERGIES.size())

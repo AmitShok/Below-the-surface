@@ -32,7 +32,12 @@ const STYLES := {
 	&"boom_tube": "rocket", &"seeker": "rocket",
 	&"spark_wand": "magic", &"nova": "magic", &"bubbler": "magic",
 	&"ray_gun": "cell", &"zapper": "cell", &"storm_coil": "cell",
-	&"dragon_breath": "fuel",
+	&"dragon_breath": "fuel", &"plague_spitter": "fuel",
+	&"snake_eye": "mag", &"twin_fang": "mag", &"leech_rifle": "mag",
+	&"blunderbuss": "shells", &"gravedigger": "shells",
+	&"harpoon": "bolt", &"saw_launcher": "bolt", &"headsman": "bolt",
+	&"hand_cannon": "rocket",
+	&"mitosis": "magic", &"soul_reaver": "magic", &"dread_lantern": "magic", &"bee_hive": "magic", &"starfall": "magic",
 }
 
 var gun: Node2D          # the Gun

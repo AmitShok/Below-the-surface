@@ -46,6 +46,31 @@ enum Stat {
 	MAGNET,        ## pickup magnet range multiplier (base 1)
 	REVIVE_SPEED,  ## how fast you revive downed partners (base 1)
 	REVIVE_HP,     ## extra half-hearts a revived partner gets back
+	# --- Combos (the big content drop) ---
+	POISON,        ## poison dps as a fraction of hit damage (stacks, spreads on death)
+	BLEED,         ## bleed dps as a fraction of hit damage (stacks, gushes blood)
+	SPECTRAL,      ## > 0 = shots fly through rocks, blocks and crates
+	BOOMERANG,     ## shots fly back to you this many times
+	GROWTH,        ## shots grow (size + damage) by this much per 100 px
+	WIGGLE,        ## shots snake from side to side
+	FEAR,          ## chance a hit terrifies (stuns) the monster
+	EXECUTE,       ## monsters below this fraction of HP die outright
+	CRIT_DAMAGE,   ## added to the crit multiplier (base x2)
+	CORPSE_BLAST,  ## monsters you kill explode (radius in px)
+	SOUL_SHOTS,    ## kills release this many homing souls
+	SHRAPNEL,      ## kills burst into this many bone shards
+	LIFESTEAL,     ## chance a kill heals half a heart
+	FRENZY,        ## fire rate per recent kill (stacks to 5)
+	RAGE,          ## damage per missing heart
+	ROLL_POWER,    ## damage for a moment after a dodge roll
+	LAST_SHOT,     ## last bullet of a magazine: extra damage and it explodes
+	RELOAD_NOVA,   ## reloading fires a ring of this many shots
+	BACKSHOT,      ## shots also fire backwards
+	ECHO,          ## chance a volley fires again a moment later
+	GREED_POWER,   ## damage per 10 coins carried
+	THORNS,        ## getting hurt fires a ring of this many thorns
+	FRAGILE,       ## extra half hearts lost per hit
+	CLUSTER,       ## explosions throw this many bomblets
 }
 
 enum Mode { FLAT, PCT }
@@ -90,6 +115,10 @@ const CAP := {
 	Stat.EXTRA_SHOTS: 8.0,
 	Stat.SHOP_DISCOUNT: 0.6,
 	Stat.KEY_SAVER: 0.8,
+	Stat.EXECUTE: 0.35,
+	Stat.ECHO: 0.75,
+	Stat.LIFESTEAL: 0.3,
+	Stat.FEAR: 0.6,
 }
 
 const CRIT_MULTIPLIER := 2.0
@@ -135,6 +164,30 @@ const LABELS := {
 	Stat.MAGNET: "Magnet",
 	Stat.REVIVE_SPEED: "Revive speed",
 	Stat.REVIVE_HP: "Revive health",
+	Stat.POISON: "Poison",
+	Stat.BLEED: "Bleed",
+	Stat.SPECTRAL: "Spectral shots",
+	Stat.BOOMERANG: "Boomerang",
+	Stat.GROWTH: "Growing shots",
+	Stat.WIGGLE: "Wiggle",
+	Stat.FEAR: "Fear",
+	Stat.EXECUTE: "Execute",
+	Stat.CRIT_DAMAGE: "Crit damage",
+	Stat.CORPSE_BLAST: "Corpse blast",
+	Stat.SOUL_SHOTS: "Souls",
+	Stat.SHRAPNEL: "Shrapnel",
+	Stat.LIFESTEAL: "Lifesteal",
+	Stat.FRENZY: "Frenzy",
+	Stat.RAGE: "Rage",
+	Stat.ROLL_POWER: "Roll power",
+	Stat.LAST_SHOT: "Last shot",
+	Stat.RELOAD_NOVA: "Reload nova",
+	Stat.BACKSHOT: "Backshot",
+	Stat.ECHO: "Echo",
+	Stat.GREED_POWER: "Greed power",
+	Stat.THORNS: "Thorns",
+	Stat.FRAGILE: "Fragile",
+	Stat.CLUSTER: "Cluster",
 }
 
 
@@ -167,7 +220,7 @@ static func describe(mod: Array) -> String:
 	var value: float = mod[2]
 	var sign := "+" if value >= 0.0 else "-"
 	# Chances and fractions read better as percentages.
-	if mod[1] == Mode.FLAT and mod[0] in [Stat.CRIT_CHANCE, Stat.FREEZE, Stat.KEY_SAVER, Stat.HEART_DROP, Stat.SHOP_DISCOUNT, Stat.COIN_LUCK, Stat.BURN]:
+	if mod[1] == Mode.FLAT and mod[0] in [Stat.CRIT_CHANCE, Stat.FREEZE, Stat.KEY_SAVER, Stat.HEART_DROP, Stat.SHOP_DISCOUNT, Stat.COIN_LUCK, Stat.BURN, Stat.POISON, Stat.BLEED, Stat.FEAR, Stat.EXECUTE, Stat.LIFESTEAL, Stat.FRENZY, Stat.RAGE, Stat.ROLL_POWER, Stat.ECHO, Stat.GREED_POWER]:
 		return "%s%d%% %s" % [sign, roundi(absf(value) * 100.0), label]
 	if mod[1] == Mode.PCT:
 		return "%s%d%% %s" % [sign, roundi(absf(value) * 100.0), label]

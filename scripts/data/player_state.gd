@@ -122,6 +122,8 @@ func owned_ids() -> Array:
 		owned.append(active)
 	for gun in guns:
 		owned.append(gun.id)
+	if trinket != &"":
+		owned.append(trinket)
 	return owned
 
 
@@ -336,6 +338,7 @@ func set_trinket(id: StringName) -> StringName:
 	var old := trinket
 	trinket = id
 	_cache_dirty = true
+	_refresh_synergies()
 	changed.emit()
 	return old
 

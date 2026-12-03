@@ -4,10 +4,19 @@ extends RefCounted
 ## crates, and blows open secret walls (rooms listen via on_explosion).
 
 
-static func blast(at: Vector2, radius: float, damage: float, source: Node2D, hurts_players: bool) -> void:
+static func blast(at: Vector2, radius: float, damage: float, source: Node2D, hurts_players: bool, bomblet := false) -> void:
 	var tree := Engine.get_main_loop() as SceneTree
-	if source and source.has_method(&"stat"):
+	if is_instance_valid(source) and source.has_method(&"stat"):
 		radius *= float(source.call(&"stat", Stats.Stat.EXPLOSION_SIZE))
+		# Cluster: the blast throws bomblets that go off a beat later.
+		var bomblets := int(Perks.value(source, Stats.Stat.CLUSTER))
+		if bomblets > 0 and not bomblet:
+			var offset := randf() * TAU
+			for i in bomblets:
+				var spot := at + Vector2.from_angle(offset + TAU * i / bomblets) * (radius + 14.0)
+				tree.create_timer(0.18 + 0.06 * i, false).timeout.connect(func() -> void:
+					if is_instance_valid(source):
+						blast(spot, maxf(10.0, radius * 0.45), damage * 0.4, source, false, true))
 	Fx.explosion(at, radius)
 	Sound.play(&"explosion", at)
 	Events.screen_shake.emit(clampf(radius / 60.0, 0.25, 0.7))

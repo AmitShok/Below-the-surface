@@ -19,6 +19,18 @@ var chain := 0
 var explode := 0.0
 var explosion_scale := 1.0
 var split := 0
+## Combo perks (see Perks): damage-over-time, flight path and on-hit tricks.
+var poison := 0.0
+var bleed := 0.0
+## Flies through rocks, blocks and crates (room walls still stop it).
+var spectral := false
+## Times the shot flies back to its shooter at the end of its range.
+var boomerang := 0
+## Size + damage gained per 100 px travelled.
+var growth := 0.0
+var wiggle := 0.0
+var fear := 0.0
+var execute := 0.0
 var knockback := 60.0
 var range_left := 200.0
 var bullet_style := "round"
@@ -39,6 +51,13 @@ var _spent := false
 var _sprite := Sprite2D.new()
 var _tint := Color.WHITE
 var _trail_timer := 0.0
+var _wiggle_t := 0.0
+var _shape: CircleShape2D
+var _base_radius := 2.5
+var _start_size := 1.0
+var _start_damage := 0.0
+var _travelled := 0.0
+var _returning := false
 
 
 func _ready() -> void:
@@ -58,6 +77,11 @@ func _ready() -> void:
 	var circle := CircleShape2D.new()
 	circle.radius = float(style.radius) * size
 	shape.shape = circle
+	_shape = circle
+	_base_radius = float(style.radius)
+	_start_size = size
+	_start_damage = damage
+	_wiggle_t = randf() * TAU
 	add_child(shape)
 	rotation = velocity.angle()
 	body_entered.connect(_on_body_entered)
@@ -72,8 +96,12 @@ func _physics_process(delta: float) -> void:
 	if homing > 0.0:
 		_steer(delta)
 	var step := velocity * delta
+	if wiggle > 0.0:
+		# Snake from side to side round the flight line.
+		_wiggle_t += delta * 16.0
+		step += velocity.orthogonal().normalized() * cos(_wiggle_t) * wiggle * 70.0 * delta
 	var space := get_world_2d().direct_space_state
-	var query := PhysicsRayQueryParameters2D.create(global_position, global_position + step, WALL_MASK)
+	var query := PhysicsRayQueryParameters2D.create(global_position, global_position + step, 1 if spectral else WALL_MASK)
 	query.collide_with_areas = false
 	var hit := space.intersect_ray(query)
 	if not hit.is_empty():
@@ -93,10 +121,35 @@ func _physics_process(delta: float) -> void:
 		return
 	global_position += step
 	range_left -= step.length()
+	_travelled += step.length()
 	if bullet_style == "flame":
 		_sprite.rotation += delta * 9.0
 		_sprite.modulate.a = clampf(range_left / 40.0, 0.2, 1.0)
+	elif bullet_style in ["saw", "blade", "shard"]:
+		_sprite.rotation += delta * 22.0
+	if growth > 0.0:
+		# Swell as it flies: bigger hitbox, harder hit (up to 3x).
+		var grown := minf(3.0, 1.0 + growth * _travelled / 100.0)
+		size = _start_size * grown
+		damage = _start_damage * grown
+		_sprite.scale = Vector2.ONE * size
+		_shape.radius = _base_radius * size
+	if _returning:
+		if shooter and is_instance_valid(shooter):
+			var home := shooter.global_position + Vector2(0, -6)
+			velocity = global_position.direction_to(home) * velocity.length()
+			rotation = velocity.angle()
+			if global_position.distance_to(home) < 8.0:
+				_finish(false)
+				return
 	if range_left <= 0.0:
+		if boomerang > 0 and shooter and is_instance_valid(shooter):
+			# Fly home (hitting everything again on the way back).
+			boomerang -= 1
+			_returning = true
+			range_left = _travelled + 60.0
+			_hit.clear()
+			return
 		_finish(explode > 0.0)
 
 
@@ -140,6 +193,14 @@ func _on_body_entered(body: Node2D) -> void:
 			body.call(&"chill", 1.6)
 		if chain > 0:
 			ChainLightning.strike(body, damage * 0.6, chain, _hit, shooter)
+		if poison > 0.0 and body.has_method(&"add_dot"):
+			body.call(&"add_dot", "poison", damage * poison)
+		if bleed > 0.0 and body.has_method(&"add_dot"):
+			body.call(&"add_dot", "bleed", damage * bleed)
+		if fear > 0.0 and randf() < fear:
+			body.call(&"terrify", 1.4)
+		if execute > 0.0 and body.has_method(&"try_execute"):
+			body.call(&"try_execute", execute, shooter)
 		Events.enemy_hit.emit(body, is_crit)
 	if body is Enemy or body is Boss:
 		if cosmetic:
@@ -167,6 +228,9 @@ func _split() -> void:
 		child.range_left = 80.0
 		child.is_split = true
 		child.cosmetic = cosmetic
+		child.poison = poison
+		child.bleed = bleed
+		child.spectral = spectral
 		child._hit = _hit.duplicate()
 		var angle := base_angle + (i - (split - 1) * 0.5) * 0.6
 		child.velocity = Vector2.from_angle(angle) * velocity.length() * 0.8

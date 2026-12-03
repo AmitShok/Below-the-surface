@@ -406,6 +406,7 @@ func _start_roll(direction: Vector2) -> void:
 	if state.stat(Stats.Stat.CALTROPS) > 0.0:
 		Hazard.caltrop(global_position, self, state.stat(Stats.Stat.CALTROPS) > 1.0)
 	Net.player_event(state.index, "roll", { "dir": _roll_dir })
+	Perks.on_roll(self)
 
 
 func _roll(delta: float) -> void:
@@ -566,8 +567,10 @@ func remote_event(kind: String, data: Dictionary) -> void:
 func hurt(amount: int, from: Vector2) -> bool:
 	if not is_local or _dead or _iframes > 0.0:
 		return false
-	var result := state.take_hit(amount)
+	# Fragile (glass cannon curses): every hit cuts deeper.
+	var result := state.take_hit(amount + state.stat_int(Stats.Stat.FRAGILE))
 	_iframes = HURT_IFRAMES
+	Perks.on_hurt(self)
 	_knock = (global_position - from).normalized() * 140.0
 	_flash(Color(1, 0.3, 0.3))
 	_kick_squash(Vector2(0.3, -0.25))

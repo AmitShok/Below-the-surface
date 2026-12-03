@@ -739,6 +739,10 @@ func rq_status(_peer: int, node_name: String, kind: String, value: float) -> voi
 		node.call(&"ignite", value)
 	elif kind == "chill":
 		node.call(&"chill", value)
+	elif kind == "fear":
+		node.call(&"terrify", value)
+	elif kind in ["poison", "bleed"]:
+		node.call(&"add_dot", kind, value)
 
 
 func rq_pickup(peer: int, cell: Vector2i, node_name: String, index: int) -> void:

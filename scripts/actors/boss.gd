@@ -41,6 +41,9 @@ var _dead := false
 var _busy := false
 var _move_target := Vector2.ZERO
 var _move_speed := 0.0
+var _dot_dps := 0.0
+var _dot_left := 0.0
+var _dot_kind := "poison"
 ## Walks around the boss room's pillars (fast dashes still go straight).
 var _path := PathFollower.new()
 var _burn_dps := 0.0
@@ -560,12 +563,45 @@ func stun(seconds: float) -> void:
 	_stun_left = maxf(_stun_left, seconds * 0.35)
 
 
+## Bosses shrug fear off fast.
+func terrify(seconds: float) -> void:
+	stun(seconds * 0.5)
+
+
+## Poison / bleed stack on bosses too (capped lower).
+func add_dot(kind: String, dps: float) -> void:
+	if puppet:
+		Net.request(&"rq_status", [String(name), kind, dps])
+		return
+	_dot_dps = minf(_dot_dps + dps * 0.6, max_hp * 0.02)
+	_dot_left = 3.5
+	_dot_kind = kind
+
+
+## Execute never one-shots a boss.
+func try_execute(_fraction: float, _source: Node2D) -> void:
+	pass
+
+
 func _tick_status(delta: float) -> void:
 	_stun_left = maxf(0.0, _stun_left - delta)
 	_chill_left = maxf(0.0, _chill_left - delta)
 	if _burn_left > 0.0:
 		_burn_left -= delta
 		hp -= _burn_dps * delta
+		Events.boss_health_changed.emit(maxf(hp, 0.0), max_hp)
+		if hp <= 0.0:
+			_die()
+	if _dot_left > 0.0:
+		_dot_left -= delta
+		hp -= _dot_dps * delta
+		if randf() < delta * 6.0:
+			if _dot_kind == "bleed":
+				Blood.drip(_center() + Vector2(randf_range(-10, 10), 4), room)
+			else:
+				Fx.puff(_center() + Vector2(randf_range(-10, 10), 0), Color(0.5, 1.4, 0.3, 0.7))
+		if _dot_left <= 0.0:
+			_dot_dps = 0.0
 		Events.boss_health_changed.emit(maxf(hp, 0.0), max_hp)
 		if hp <= 0.0:
 			_die()

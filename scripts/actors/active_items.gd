@@ -50,6 +50,27 @@ static func use(effect: String, player: Node2D) -> void:
 			Blood.burst(player.global_position, Vector2.ZERO, player.call(&"room_node"), true)
 			Events.screen_flash.emit(0.4)
 			Events.screen_shake.emit(0.6)
+		"fear_all":
+			Sound.play(&"charge", player.global_position, 0.45)
+			Fx.flash_ring(player.global_position + Vector2(0, -6), 150.0, Color(1.2, 0.5, 1.8))
+			Events.screen_shake.emit(0.35)
+		"bleed_all":
+			Sound.play(&"rock_break", player.global_position, 0.6)
+			Fx.flash_ring(player.global_position + Vector2(0, -6), 140.0, Color(2.0, 0.3, 0.3))
+			Events.screen_flash.emit(0.25)
+		"plague":
+			Sound.play(&"shot_bubble", player.global_position, 0.45)
+			Fx.flash_ring(player.global_position + Vector2(0, -6), 110.0, Color(0.9, 2.0, 0.5))
+		"cluster_bomb":
+			_cluster_bombs(player)
+		"reflect":
+			Sound.play(&"blank", player.global_position, 1.6)
+			Fx.flash_ring(player.global_position + Vector2(0, -6), 170.0, Color(1.6, 1.9, 2.4))
+		"time_stop":
+			EnemyBullet.frozen_until = Time.get_ticks_msec() + int(TIME_STOP * 1000.0)
+			Sound.play(&"secret", player.global_position, 0.6)
+			Fx.flash_ring(player.global_position + Vector2(0, -6), 220.0, Color(2.2, 2.0, 1.2))
+			Events.screen_flash.emit(0.3)
 	Net.request(&"rq_active", [effect, cell, player.global_position])
 	Events.toast.emit(ItemDB.get_item(player.get(&"state").active).name.to_upper() + "!")
 
@@ -109,6 +130,75 @@ static func apply_world(effect: String, room: Node2D, origin: Vector2) -> void:
 				if (room == null or node.get(&"room") == room) and node.has_method(&"apply_remote_damage"):
 					node.call(&"apply_remote_damage", 20.0 + 9.0 * Run.floor_number, Vector2.ZERO)
 					Blood.spray((node as Node2D).global_position + Vector2(0, -8), Vector2.ZERO, 5, room, PI)
+		"fear_all":
+			for node in _room_enemies(room):
+				node.call(&"terrify", 4.0)
+		"bleed_all":
+			for node in _room_enemies(room):
+				if node.has_method(&"add_dot"):
+					node.call(&"add_dot", "bleed", 8.0 + 3.0 * Run.floor_number)
+					Blood.spray((node as Node2D).global_position + Vector2(0, -8), Vector2.ZERO, 6, room, PI)
+		"plague":
+			for node in _room_enemies(room):
+				if (node as Node2D).global_position.distance_to(origin) < 110.0 and node.has_method(&"add_dot"):
+					node.call(&"add_dot", "poison", 7.0 + 2.5 * Run.floor_number)
+		"reflect":
+			_reflect_bullets(origin)
+		"time_stop":
+			EnemyBullet.frozen_until = Time.get_ticks_msec() + int(TIME_STOP * 1000.0)
+			for node in _room_enemies(room):
+				node.call(&"stun", TIME_STOP)
+
+
+const TIME_STOP := 3.0
+
+
+## Living monsters in `room` (or every monster when room is null).
+static func _room_enemies(room: Node2D) -> Array:
+	var tree := Engine.get_main_loop() as SceneTree
+	var out := []
+	for node in tree.get_nodes_in_group(&"enemies"):
+		if room == null or node.get(&"room") == room:
+			out.append(node)
+	return out
+
+
+## Grenade Belt: a ring of bombs round you that go off one after another.
+## They're your own blasts, so Cluster, explosion size etc. all apply.
+static func _cluster_bombs(player: Node2D) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var center := player.global_position + Vector2(0, -4)
+	var damage := 18.0 + 6.0 * Run.floor_number
+	Sound.play(&"charge", center, 1.4)
+	for i in 6:
+		var spot := center + Vector2.from_angle(TAU * i / 6.0) * 44.0
+		tree.create_timer(0.25 + 0.08 * i, false).timeout.connect(func() -> void:
+			if is_instance_valid(player):
+				Explosion.blast(spot, 26.0, damage, player, false))
+
+
+## Mirror Shard (host): every enemy bullet near you turns round and hunts
+## the monsters that fired it.
+static func _reflect_bullets(origin: Vector2) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var parent := tree.get_first_node_in_group(&"bullet_layer")
+	var cell := Geo.cell_at(origin)
+	for node in tree.get_nodes_in_group(&"enemy_bullets"):
+		var bullet := node as EnemyBullet
+		if Geo.cell_at(bullet.global_position) != cell:
+			continue
+		if parent:
+			var shot := Projectile.new()
+			shot.damage = 6.0 + 2.0 * Run.floor_number
+			shot.bullet_style = "shard"
+			shot.homing = 2.5
+			shot.range_left = 320.0
+			shot.is_split = true
+			shot.velocity = -bullet.velocity.normalized() * maxf(200.0, bullet.velocity.length() * 1.4)
+			parent.add_child.call_deferred(shot)
+			shot.set_deferred(&"global_position", bullet.global_position)
+		bullet.pop()
+	Net.broadcast(&"net_clear_bullets", [])
 
 
 ## Gunsmith's Die: the gun in your hands becomes a random gun you don't

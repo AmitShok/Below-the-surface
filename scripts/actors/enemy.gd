@@ -49,6 +49,13 @@ var _wander := Vector2.ZERO
 var _spiral := 0.0
 var _charge_dir := Vector2.ZERO
 var _hurt_cooldown := {}
+var _poison_dps := 0.0
+var _poison_left := 0.0
+var _bleed_dps := 0.0
+var _bleed_left := 0.0
+var _fear_left := 0.0
+## The last player to hit it (burn / poison / bleed kills credit them).
+var _last_hitter: Node2D
 ## Walks around rocks, pits and walls (ground monsters only).
 var _path := PathFollower.new()
 var _goal := Vector2.ZERO
@@ -420,6 +427,8 @@ func take_damage(amount: float, knock: Vector2, is_crit: bool, source: Node2D) -
 	if source and source.is_in_group(&"players") and not source.get(&"is_local"):
 		return
 	_hit_feedback(amount, knock, is_crit)
+	if source and source.is_in_group(&"players"):
+		_last_hitter = source
 	if puppet:
 		Net.request(&"rq_damage", [String(name), amount, knock, is_crit])
 		return
@@ -477,6 +486,38 @@ func stun(seconds: float) -> void:
 	_stun_left = maxf(_stun_left, seconds)
 
 
+## Fear: the monster freezes, shaking (a stun with its own look).
+func terrify(seconds: float) -> void:
+	if puppet:
+		Net.request(&"rq_status", [String(name), "fear", seconds])
+		return
+	_stun_left = maxf(_stun_left, seconds)
+	_fear_left = maxf(_fear_left, seconds)
+
+
+## Poison / bleed: stacking damage over time (Perks).
+func add_dot(kind: String, dps: float) -> void:
+	if puppet:
+		Net.request(&"rq_status", [String(name), kind, dps])
+		return
+	if kind == "poison":
+		_poison_dps = minf(_poison_dps + dps, max_hp * 0.25)
+		_poison_left = 4.0
+	elif kind == "bleed":
+		_bleed_dps = minf(_bleed_dps + dps, max_hp * 0.3)
+		_bleed_left = 3.0
+
+
+## Execute: below `fraction` of its HP it dies on the spot (host).
+func try_execute(fraction: float, source: Node2D) -> void:
+	if puppet or _dead or hp > max_hp * fraction:
+		return
+	Blood.gore(global_position + Vector2(0, -8), _knock, room, 8)
+	DamageNumber.spawn(global_position + Vector2(0, -22), hp, true)
+	hp = 0.0
+	_die(source)
+
+
 func _tick_status(delta: float) -> void:
 	_stun_left = maxf(0.0, _stun_left - delta)
 	_chill_left = maxf(0.0, _chill_left - delta)
@@ -495,6 +536,34 @@ func _tick_status(delta: float) -> void:
 		if hp <= 0.0:
 			_die(null)
 			return
+	if _poison_left > 0.0:
+		_poison_left -= delta
+		hp -= _poison_dps * delta
+		tint *= Color(0.7, 1.5, 0.6)
+		if randf() < delta * 5.0:
+			Fx.puff(global_position + Vector2(randf_range(-4, 4), -12), Color(0.5, 1.4, 0.3, 0.7))
+		if _poison_left <= 0.0:
+			_poison_dps = 0.0
+		if hp <= 0.0:
+			_die(null)
+			return
+	if _bleed_left > 0.0:
+		_bleed_left -= delta
+		hp -= _bleed_dps * delta
+		tint *= Color(1.4, 0.7, 0.7)
+		if randf() < delta * 9.0:
+			Blood.drip(global_position + Vector2(randf_range(-5, 5), -6), room)
+		if _bleed_left <= 0.0:
+			_bleed_dps = 0.0
+		if hp <= 0.0:
+			_die(null)
+			return
+	if _fear_left > 0.0:
+		_fear_left -= delta
+		_body.position.x = sin(_anim_time * 70.0) * 1.2
+		tint *= Color(0.75, 0.65, 1.3)
+		if _fear_left <= 0.0:
+			_body.position.x = 0.0
 	if is_shielded():
 		tint *= Color(0.85, 0.7, 1.5)
 	if def.get("ghost", false):
@@ -506,9 +575,18 @@ func _tick_status(delta: float) -> void:
 func _die(source: Node2D) -> void:
 	if _dead:
 		return
+	if source == null or not is_instance_valid(source):
+		source = _last_hitter if is_instance_valid(_last_hitter) else null
 	_death_fx()
 	if source and source.get(&"state") is PlayerState:
 		(source.get(&"state") as PlayerState).kills += 1
+	# Poison is catching: it jumps to every monster close by.
+	if _poison_left > 0.0 and _poison_dps > 0.0:
+		for node in get_tree().get_nodes_in_group(&"enemies"):
+			if node != self and node.has_method(&"add_dot") and (node as Node2D).global_position.distance_to(global_position) < 44.0:
+				node.call(&"add_dot", "poison", _poison_dps * 0.6)
+		Fx.flash_ring(global_position + Vector2(0, -6), 40.0, Color(0.6, 1.6, 0.4))
+	Perks.on_kill(self, source, room)
 	Net.broadcast(&"net_enemy_dead", [String(name)])
 	if def.has("death_ring"):
 		_ring(int(def.death_ring), 70.0, "small")
