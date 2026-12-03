@@ -23,8 +23,16 @@ var life := 6.0
 var style := "small"
 var damage := 1
 
+## What stops an enemy bullet: room walls and shut doors (1) and solid
+## obstacles - rocks, blocks, crates (32). Pits (64) are gaps you can't walk
+## over but can shoot across, so they're left out.
+const BLOCK_MASK := 1 | 32
+
 var _sprite: Node2D
 var _dying := false
+## The room this bullet was fired in; it never flies on into another one
+## (co-op: a door left passable for a mid-fight join can't leak bullets).
+var _cell := Vector2i.ZERO
 
 
 ## Central spawn point for every enemy bullet (online play later only has to
@@ -47,6 +55,7 @@ static func fire(from: Vector2, angle: float, speed: float, bullet_style := "sma
 		parent = tree.current_scene
 	parent.add_child(bullet)
 	bullet.global_position = from
+	bullet._cell = Geo.cell_at(from)
 	return bullet
 
 
@@ -74,7 +83,9 @@ static func clear_all(origin := Vector2.INF, radius := INF) -> int:
 func _ready() -> void:
 	add_to_group(&"enemy_bullets")
 	collision_layer = 16       # enemy_shots
-	collision_mask = 1 | 2 | 32  # walls, players, rocks
+	# The area only finds players; walls and obstacles are ray-checked in
+	# _physics_process (area overlaps missed static walls entirely).
+	collision_mask = 2
 	monitorable = false
 	var def: Dictionary = STYLES.get(style, STYLES.small)
 	if def.has("frames"):
@@ -113,7 +124,18 @@ func _physics_process(delta: float) -> void:
 		if target:
 			var desired := global_position.direction_to(target.global_position) * velocity.length()
 			velocity = velocity.lerp(desired, clampf(homing * delta, 0.0, 1.0)).normalized() * velocity.length()
-	global_position += velocity * delta
+	var step := velocity * delta
+	var query := PhysicsRayQueryParameters2D.create(global_position, global_position + step, BLOCK_MASK)
+	query.collide_with_areas = false
+	var hit := get_world_2d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty():
+		global_position = hit.position
+		pop()
+		return
+	global_position += step
+	if Geo.cell_at(global_position) != _cell:
+		pop()
+		return
 	if _sprite is Sprite2D:
 		_sprite.rotation += delta * 6.0
 	life -= delta
@@ -141,7 +163,6 @@ func _on_body_entered(body: Node2D) -> void:
 		if body.call(&"hurt", damage, global_position):
 			pop()
 		return
-	# Flying-over obstacles: bullets skip pits (not in mask) but stop on walls/rocks.
 	pop()
 
 

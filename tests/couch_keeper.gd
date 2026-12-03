@@ -49,6 +49,19 @@ func _ready() -> void:
 		var door: Door = start_room.call(&"get_door", join_dir)
 		var step := Vector2(Geo.OFFSETS[join_dir])
 		_check(door.info.combat > 0 and not door.info.is_open(), "the fight shuts the doorway")
+		# The doorway is passable from outside (to join), but shots from the
+		# fight never leak through it into the next room.
+		var inner: Door = room.call(&"get_door", Geo.opposite(join_dir))
+		var leaks := 0
+		var shots: Array = []
+		for i in 5:
+			var from := inner.global_position + step * 36.0 + step.orthogonal() * (i - 2) * 5.0
+			shots.append(EnemyBullet.fire(from, (-step).angle(), 130.0))
+		await _frames(60)
+		for shot in shots:
+			if is_instance_valid(shot) and shot.is_in_group(&"enemy_bullets") and Geo.cell_at(shot.global_position) != fight:
+				leaks += 1
+		_check(leaks == 0, "enemy shots stay in the fight room (%d leaked)" % leaks)
 		players[1].call(&"place_at", door.global_position - step * 22.0)
 		for i in 40:
 			if players[1].cell == fight:

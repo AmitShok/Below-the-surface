@@ -216,7 +216,7 @@ Several systems were carried over from Slime-Out: the event bus, settings, the s
 & "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --headless --path . res://tests/test_data.tscn       # data, layouts, 800 generated floors, saves
 & "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --headless --path . res://tests/smoke_run.tscn       # a bot plays all 7 floors to victory
 & "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --headless --path . res://tests/couch_test.tscn      # 2 local players: split-screen, shared rooms, boss gate
-& "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --headless --path . res://tests/path_test.tscn       # monsters path round rock cups, pit lines and L-walls
+& "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --headless --path . res://tests/path_test.tscn       # monsters path round rock cups, pit lines and L-walls; shots stop on walls, fly over pits
 & "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --path . res://tests/shot.tscn -- scenario=combat floor=3 out=C:/tmp/shot.png
 & "C:\Users\Amit Shok\Desktop\Godot_v4.7-stable_win64.exe" --path . res://tests/anim_test.tscn -- out=C:/tmp/anim.png   # contact sheet: dodge roll + every reload style
 ```

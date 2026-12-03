@@ -66,6 +66,19 @@ func _ready() -> void:
 	# 4: a hopping slime has to get out of the cup too.
 	await _chase("rock", cup, Vector2i(9, 5), Vector2i(9, 1), &"slime", "slime hops out of a rock cup", 14.0)
 
+	# Walls vs gaps: nobody walks over either, but only walls stop shots.
+	var mask := int(_player.get(&"collision_mask"))
+	_check(mask & 32 != 0 and mask & 64 != 0, "players can't walk over rocks/blocks/crates or pits")
+	for kind in ["rock", "block", "crate"]:
+		await _shot_at(kind, true, "an enemy shot stops on a %s" % kind)
+	await _shot_at("pit", false, "an enemy shot flies over a pit")
+	# A solid wall (away from any doorway) stops it before the next room.
+	var from := _room.global_position + Geo.tile_center(3, 1)
+	var bullet := EnemyBullet.fire(from, -PI * 0.5, 140.0)
+	await _frames(40)
+	_check(not is_instance_valid(bullet) or not bullet.is_in_group(&"enemy_bullets"), "an enemy shot stops on the room wall")
+	_check(not is_instance_valid(bullet) or Geo.cell_at(bullet.global_position) == FloorMap.START, "it never reaches the next room")
+
 	print("PATH RESULT: %s (%d failures)" % ["PASS" if _fails == 0 else "FAIL", _fails])
 	Sound.quit_game(1 if _fails > 0 else 0)
 
@@ -90,6 +103,29 @@ func _chase(kind: String, tiles: Array[Vector2i], from: Vector2i, to: Vector2i, 
 	_check(best < 10.0, "%s (closest %.0f px)" % [what, best])
 	if is_instance_valid(enemy):
 		enemy.queue_free()
+	for child in _room.get_children():
+		if child is Obstacle:
+			_room.call(&"on_obstacle_removed", child)
+			child.queue_free()
+	await _frames(2)
+
+
+## Fires an enemy shot along row 5 at an obstacle in column 10 and checks
+## whether it stops there (`blocks`) or flies on past it.
+func _shot_at(kind: String, blocks: bool, what: String) -> void:
+	_room.call(&"_add_obstacle", kind, Vector2i(10, 5))
+	_player.call(&"place_at", _room.global_position + Geo.tile_center(9, 9))
+	var bullet := EnemyBullet.fire(_room.global_position + Geo.tile_center(6, 5), 0.0, 120.0)
+	var furthest := 0.0
+	for i in 50:
+		await get_tree().physics_frame
+		if not is_instance_valid(bullet) or not bullet.is_in_group(&"enemy_bullets"):
+			break
+		furthest = maxf(furthest, bullet.global_position.x - _room.global_position.x)
+	var past := furthest > Geo.tile_center(11, 5).x
+	_check(past != blocks, "%s (reached x=%.0f)" % [what, furthest])
+	if is_instance_valid(bullet):
+		bullet.pop()
 	for child in _room.get_children():
 		if child is Obstacle:
 			_room.call(&"on_obstacle_removed", child)
