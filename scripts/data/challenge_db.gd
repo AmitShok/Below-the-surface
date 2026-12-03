@@ -18,6 +18,9 @@ const CHALLENGES := [
 	{ "id": "butcher", "name": "Butcher", "desc": "Kill 1000 monsters", "counter": "kills", "goal": 1000, "unlocks": [&"bone_charm"] },
 	{ "id": "survivor", "name": "Survivor", "desc": "Win a run", "counter": "wins", "goal": 1, "unlocks": [&"holy_grail"] },
 	{ "id": "together", "name": "Better Together", "desc": "Beat a boss with a friend (co-op)", "counter": "coop_bosses", "goal": 1, "unlocks": [&"blood_pact"] },
+	{ "id": "elite_hunter", "name": "Elite Hunter", "desc": "Kill 15 elite monsters", "counter": "elites", "goal": 15, "unlocks": [&"reapers_sickle"] },
+	{ "id": "blood_price", "name": "Blood Price", "desc": "Bleed on a sacrifice altar 10 times", "counter": "sacrifices", "goal": 10, "unlocks": [&"blood_rite"] },
+	{ "id": "abyss_walker", "name": "Abyss Walker", "desc": "Reach The Abyss (floor 7)", "counter": "deepest", "goal": 7, "unlocks": [&"bone_die"] },
 ]
 
 

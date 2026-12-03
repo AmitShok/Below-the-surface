@@ -169,6 +169,32 @@ func _ready() -> void:
 	if args.has("fire"):
 		Input.action_press(&"shoot")
 		await _frames(int(args.get("fire", "20")))
+	if args.has("active"):
+		var st: PlayerState = player.get(&"state")
+		st.active = StringName(args.active)
+		st.active_charge = 99
+		var here: Node = game.call(&"room_node", player.get(&"cell"))
+		var hp_sum := func() -> float:
+			var total := 0.0
+			for e in get_tree().get_nodes_in_group(&"enemies"):
+				total += float(e.get(&"hp"))
+			return total
+		var before: float = hp_sum.call()
+		var rocks := 0
+		for c in here.get_children():
+			if c is Obstacle:
+				rocks += 1
+		var pickups := get_tree().get_nodes_in_group(&"pickups").size()
+		var items_before := st.items.duplicate()
+		var hp_before := st.hp
+		player.call(&"_use_active")
+		await _frames(40)
+		var rocks_after := 0
+		for c in here.get_children():
+			if c is Obstacle and is_instance_valid(c) and not c.is_queued_for_deletion():
+				rocks_after += 1
+		print("  wallet: coins %d keys %d bombs %d" % [st.coins, st.keys, st.bombs])
+		print("ACTIVE %s: enemy hp %.0f -> %.0f, player hp %d -> %d, pickups %d -> %d, obstacles %d -> %d, items %s -> %s" % [args.active, before, hp_sum.call(), hp_before, st.hp, pickups, get_tree().get_nodes_in_group(&"pickups").size(), rocks, rocks_after, items_before, st.items])
 	if args.has("offer"):
 		# Stand on the sacrifice altar for a while.
 		for child in (game.call(&"room_node", player.get(&"cell")) as Node).get_children():

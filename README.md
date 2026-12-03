@@ -59,8 +59,21 @@ Open the folder in the Godot Project Manager and press **Run** (F5). The main sc
   - The Maw (floor 7): vomits fire cones, inhales and drags you towards its teeth while rings close in, walls of teeth from both sides, spits monsters
 
   The six new bosses are drawn by `art_src/tools/build_bosses.lua`, a small pixel-art generator (filled shapes, top-lit shading, 1px outlines) that matches the Ninja Adventure density.
-- **16 monsters** (Ninja Adventure) across 8 behaviours: chaser, hopper, flyer, turret, gunner, charger, burrower, spinner. Their attacks are aimed shots, spreads, rings, bursts, spirals and homing orbs. HP scales with depth.
-- **51 items** in quality tiers 0 to 4 (Junk, Common, Rare, Epic, Legendary). Rarer tiers roll much less often. On floor 1 a treasure room gives a Legendary item about 3% of the time and an Epic one about 11%, and the odds rise a little each floor. They cover stat ups, burn, freeze, chain lightning, homing, piercing, bouncing, splitting, explosive shots, orbiting shuriken, spirit familiars, flight, caltrops and HP/armor. There are 4 active items: a reroll die, Pan Flute, Book of Blanks and a D20. Stats stack with the Slime-Out rule: `final = (base + sum flat) * (1 + sum percent)`.
+- **21 monsters** across 11 behaviours: chaser, hopper, flyer, turret, gunner, charger, burrower, spinner, exploder, warden and stalker. Their attacks are aimed shots, spreads, rings, bursts, spirals and homing orbs. HP scales with depth. 16 come from Ninja Adventure, and 5 are drawn by `art_src/tools/build_enemies.lua`:
+  - Bloater: swells up and bursts into a bullet ring when you get close.
+  - Crawler: splits into two fast Crawlets when it dies.
+  - Warden: hangs back and shields nearby monsters, which take 65% less damage and glow violet.
+  - Stalker: nearly invisible in the dark until it is close.
+- **Elite monsters.** Any monster may spawn as an elite: about 7% on floor 1, rising to about 21% on floor 7. Elites have more HP, carry a light in their colour that shows even in the dark, and always drop a valuable pickup.
+  - Frenzied: faster, attacks more often.
+  - Bloated: huge and tough, bursts into a bullet ring when it dies.
+  - Spectral: see-through, drifts over rocks and pits.
+- **Special rooms.** Spare dead ends can become one of these (each about half of all floors, never twice on one floor), with their own map and door icons:
+  - Challenge arena: the doors lock for 3 waves of monsters, each bigger than the last; survive them for an item and a chest.
+  - Curse room: behind a red skull door that bites you for half a heart on the way in and out (fliers excepted). Inside is a strong item, or a gold chest and coins.
+  - Sacrifice altar: step on the spikes to give half a heart of real blood (armor can't pay). The gifts get better the more you give on that floor. It won't take your last half heart.
+  - Every shop also has a slot machine: 1 coin a spin, usually nothing, sometimes coins, a key, a bomb, a heart, a jackpot or a trinket.
+- **58 items** in quality tiers 0 to 4 (Junk, Common, Rare, Epic, Legendary). Rarer tiers roll much less often. On floor 1 a treasure room gives a Legendary item about 3% of the time and an Epic one about 11%, and the odds rise a little each floor. They cover stat ups, burn, freeze, chain lightning, homing, piercing, bouncing, splitting, explosive shots, orbiting shuriken, spirit familiars, flight, caltrops and HP/armor. There are 11 active items (Q): a reroll die, Pan Flute, Book of Blanks, a D20, Rusty Shovel (digs up a pickup), Pickaxe (smashes every rock in the room), Soul Jar (heals a heart), Holy Water (damages and freezes everything near you), Reaper's Sickle (a spinning slash), Bone Die (rerolls every passive item you carry) and Blood Rite (bleed half a heart to hurt every monster in the room). Stats stack with the Slime-Out rule: `final = (base + sum flat) * (1 + sum percent)`.
 - **14 trinkets** (hand-drawn charms) with small, quirky effects. You carry one at a time, and picking up another drops the old one. They come from chests, rocks, room rewards and half of all shops, and show next to your counters. Some examples:
   - Four-Leaf Clover: rarer items show up more often.
   - Rusty Key: 1 in 3 locks open without using a key.
@@ -71,8 +84,8 @@ Open the folder in the Godot Project Manager and press **Run** (F5). The main sc
 - **Chests.**
   - Brown chests are free and spill 2-3 everyday pickups, rarely a trinket.
   - Gold chests need a key. They hold 4-6 valuable pickups (gold coins, full hearts, armor, keys), often a trinket, and in rare cases an item or a gun.
-- **Challenges and unlocks.** 11 challenges unlock items, guns and trinkets, for example kill 250 monsters, reach a 25 kill combo, open 5 locked chests or win a run. Locked things never appear in a run until their challenge is done. Progress is saved in `user://profile.json`.
-  - Unlockable items: Tesla Link, Bat Wings, Blood Pact and Holy Grail.
+- **Challenges and unlocks.** 14 challenges unlock items, guns and trinkets, for example kill 250 monsters, reach a 25 kill combo, open 5 locked chests or win a run. Locked things never appear in a run until their challenge is done. Progress is saved in `user://profile.json`.
+  - Unlockable items: Tesla Link, Bat Wings, Blood Pact, Holy Grail, Reaper's Sickle (kill 15 elites), Blood Rite (10 altar sacrifices) and Bone Die (reach The Abyss).
   - Unlockable guns: Storm Coil, Gatling and Seeker Launcher.
   - Unlockable trinkets: Four-Leaf Clover, Gold Tooth, Fuse Cap and Bone Charm.
 - **Codex** (main menu). Lists every item, gun and trinket:
@@ -81,7 +94,7 @@ Open the folder in the Godot Project Manager and press **Run** (F5). The main sc
   - Locked things have a padlock and name their challenge.
   - A Challenges tab shows progress bars and rewards.
 - **Tesla Link** (quality 3) works like Isaac's Technology Zero. When you fire, the new shot links by lightning to your most recent shot still in flight. A lost link is never re-made (the shot hit something, expired or bounced), but later shots can still link to that shot, so a stream of bullets becomes a crackling chain. Familiar shots join in. Arcs deal 30% of the bullet's damage 15 times a second to anything they cross, with no length limit.
-- **18 synergies.** Owning certain item or gun pairs unlocks a bonus with a rainbow "SYNERGY!" popup, for example Napalm, Storm Front, Railgun, Faraday Cage (Tesla Link + Thunder Scroll) and Thunderstorm (Storm Coil + Tesla Link).
+- **27 synergies.** Owning certain item or gun pairs unlocks a bonus with a rainbow "SYNERGY!" popup, for example Napalm, Storm Front, Railgun, Faraday Cage (Tesla Link + Thunder Scroll), Thunderstorm (Storm Coil + Tesla Link), Hemomancy (Blood Pact + Blood Rite) and Gravedigger (Rusty Shovel + Pickaxe). The active item you hold counts towards synergies.
 - **19 guns** (4 starters + 15 found), drawn 1:1 in Aseprite. They include a pistol, revolver, crossbow, spark wand, SMG, shotgun, bubble gun, rifle, flamethrower, ricochet gun, splitter, rocket launcher, ray gun, zapper, star ring, gatling, homing launcher and the **Storm Coil**. The Storm Coil is a hitscan gun whose bolt hits the enemy nearest your aim and chains to 3 more. Found guns have limited ammo; ammo crates refill them. You carry up to 8 guns.
 - **Gungeon touches.** Dodge-roll i-frames with afterimages, armor that absorbs a hit and clears nearby bullets, a gun inventory, free and key-locked chests.
 - **Isaac touches.** Half-heart health, coins/bombs/keys, pedestal item banners with quality colours, a pickup pose, a minimap with room icons and markers for items, chests and pickups left behind in visited rooms (hold M for the full map), icons over the doors of treasure, shop, boss and secret rooms, rocks you can bomb, and shops.
@@ -193,7 +206,7 @@ Both should print `NET RESULT ...: PASS` and the same `FLOOR SIG`. The test chec
 - Host-owned pickups granted to the client.
 - The boss gate, and descending to floor 2 together.
 
-Screenshot scenarios: `menu`, `select`, `couch`, `online`, `start`, `combat`, `boss`, `shop`, `treasure`, `split` (2 couch players in different rooms), `near` (next to a special room, `kind=treasure`), `pause`, `codex` (`tab=0..3`), `padmenu` (gamepad A on the title menu), `padoptions` (drive the options screen with a pad) and `end` (`players=`, `won=1`). Optional parameters are `floor=`, `hero=`, `players=`, `items=a,b`, `guns=a,b`, `wait=`, `fire=`, `build=1` (hold the build viewer), `scare=1` (spawn eyes and a shadow figure), `bleed=` (hit and kill enemies to show gore), `litter=1` (leave loot behind and open the map), `banner=1` and `trinket=id` and `boss=id` (force a boss, e.g. `scenario=boss boss=the_maw floor=7`). Tests use a blank in-memory profile, so they never touch your real progress.
+Screenshot scenarios: `menu`, `select`, `couch`, `online`, `start`, `combat`, `boss`, `shop`, `treasure`, `split` (2 couch players in different rooms), `near` (next to a special room, `kind=treasure`), `pause`, `codex` (`tab=0..3`), `padmenu` (gamepad A on the title menu), `padoptions` (drive the options screen with a pad) and `end` (`players=`, `won=1`). Optional parameters are `floor=`, `hero=`, `players=`, `items=a,b`, `guns=a,b`, `wait=`, `fire=`, `build=1` (hold the build viewer), `scare=1` (spawn eyes and a shadow figure), `bleed=` (hit and kill enemies to show gore), `litter=1` (leave loot behind and open the map), `banner=1` and `trinket=id`, `spawn=skull,bloater:frenzied` (spawn monsters, `:elite`), `kind=` with `scenario=room` (enter a challenge / curse / sacrifice room), `offer=frames` (stand on the altar), `active=id` (use an active and print what it did) and `boss=id` (force a boss, e.g. `scenario=boss boss=the_maw floor=7`). Tests use a blank in-memory profile, so they never touch your real progress.
 
 ## Rebuilding art
 

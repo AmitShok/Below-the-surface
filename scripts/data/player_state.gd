@@ -118,6 +118,8 @@ func add_containers(hearts: int) -> void:
 
 func owned_ids() -> Array:
 	var owned: Array = items.duplicate()
+	if active != &"":
+		owned.append(active)
 	for gun in guns:
 		owned.append(gun.id)
 	return owned
@@ -336,3 +338,10 @@ func set_trinket(id: StringName) -> StringName:
 	_cache_dirty = true
 	changed.emit()
 	return old
+
+
+## After the Bone Die swaps every item: recompute stats and synergies.
+func refresh_after_reroll() -> void:
+	_cache_dirty = true
+	_refresh_synergies()
+	changed.emit()

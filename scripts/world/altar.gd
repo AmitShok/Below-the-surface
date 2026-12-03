@@ -46,6 +46,7 @@ func _offer(player: Player) -> void:
 	state.changed.emit()
 	Sound.play(&"player_hurt", player.global_position)
 	Sound.play(&"whisper", global_position)
+	Profile.add("sacrifices")
 	Events.screen_shake.emit(0.25)
 	Events.player_hurt.emit(player)
 	Blood.spray(global_position + Vector2(0, -8), Vector2.ZERO, 12, room, PI, 1.2)

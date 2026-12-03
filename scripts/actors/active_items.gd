@@ -18,6 +18,35 @@ static func use(effect: String, player: Node2D) -> void:
 			Fx.flash_ring(player.global_position + Vector2(0, -6), 120.0, Color(1.6, 1.4, 2.2))
 		"reroll", "reroll_pickups":
 			Sound.play(&"chest_open", player.global_position)
+		"dig":
+			Sound.play(&"rock_break", player.global_position)
+			Fx.dust(player.global_position)
+			Fx.dust(player.global_position + Vector2(6, 0))
+		"smash":
+			Sound.play(&"explosion", player.global_position, 0.8)
+			Events.screen_shake.emit(0.5)
+		"soul_jar":
+			var healed := (player.get(&"state") as PlayerState).heal(2)
+			Sound.play(&"heart" if healed > 0 else &"empty_click", player.global_position)
+			Fx.light_flash(player.global_position + Vector2(0, -6), 0.6, Color(0.6, 1.2, 1.6), 0.4)
+		"holy_water":
+			Sound.play(&"blank", player.global_position, 1.3)
+			Fx.flash_ring(player.global_position + Vector2(0, -6), 80.0, Color(0.9, 1.4, 2.0))
+		"sickle":
+			Sound.play(&"charge", player.global_position, 0.7)
+			Fx.flash_ring(player.global_position + Vector2(0, -6), 56.0, Color(1.6, 0.4, 0.4))
+			Events.screen_shake.emit(0.3)
+		"bone_die":
+			_reroll_own_items(player)
+		"blood_rite":
+			var state: PlayerState = player.get(&"state")
+			if state.hp > 1:
+				state.hp -= 1
+				state.changed.emit()
+				Sound.play(&"player_hurt", player.global_position)
+			Blood.burst(player.global_position, Vector2.ZERO, player.call(&"room_node"), true)
+			Events.screen_flash.emit(0.4)
+			Events.screen_shake.emit(0.6)
 	Net.request(&"rq_active", [effect, cell, player.global_position])
 	Events.toast.emit(ItemDB.get_item(player.get(&"state").active).name.to_upper() + "!")
 
@@ -44,3 +73,59 @@ static func apply_world(effect: String, room: Node2D, origin: Vector2) -> void:
 		"reroll_pickups":
 			if room:
 				room.call(&"reroll_pickups", null)
+		"dig":
+			if room:
+				var loot: String = ["coin", "coin", "coin5", "bomb", "key", "heart_half", "ammo"].pick_random()
+				# Dug up a little way off, so you see it come out of the ground.
+				var spot := origin + Vector2(randf_range(-10, 10), 20)
+				if randf() < 0.06:
+					room.call(&"spawn_reward_pedestal", "trinket", spot)
+				else:
+					room.call(&"drop_pickup", loot, spot)
+		"smash":
+			if room:
+				for child in room.get_children():
+					if child is Obstacle:
+						(child as Obstacle).shatter()
+		"holy_water":
+			for node in tree.get_nodes_in_group(&"enemies"):
+				var enemy := node as Node2D
+				if enemy.global_position.distance_to(origin) < 80.0:
+					enemy.call(&"chill", 3.0)
+					if enemy.has_method(&"apply_remote_damage"):
+						enemy.call(&"apply_remote_damage", 8.0 + 3.0 * Run.floor_number, Vector2.ZERO)
+		"sickle":
+			for node in tree.get_nodes_in_group(&"enemies"):
+				var enemy := node as Node2D
+				var away := enemy.global_position - origin
+				if away.length() < 56.0 and enemy.has_method(&"apply_remote_damage"):
+					enemy.call(&"apply_remote_damage", 18.0 + 7.0 * Run.floor_number, away.normalized() * 220.0)
+					Blood.spray(enemy.global_position + Vector2(0, -8), away, 6, room)
+		"blood_rite":
+			for node in tree.get_nodes_in_group(&"enemies"):
+				if (room == null or node.get(&"room") == room) and node.has_method(&"apply_remote_damage"):
+					node.call(&"apply_remote_damage", 20.0 + 9.0 * Run.floor_number, Vector2.ZERO)
+					Blood.spray((node as Node2D).global_position + Vector2(0, -8), Vector2.ZERO, 5, room, PI)
+
+
+## Bone Die: every passive item you carry becomes a random one of the same
+## pool (your own state; it syncs to partners like any pickup).
+static func _reroll_own_items(player: Node2D) -> void:
+	var state: PlayerState = player.get(&"state")
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	# Passives only: never roll an active, a locked item or one you hold.
+	var exclude: Array = Run.locked.duplicate()
+	for id in ItemDB.ITEMS:
+		if ItemDB.ITEMS[id].has("active"):
+			exclude.append(id)
+	var fresh: Array[StringName] = []
+	for id in state.items:
+		var pick := ItemDB.roll(rng, "treasure", Run.floor_number, state.stat(Stats.Stat.LUCK), exclude + fresh)
+		fresh.append(pick)
+	state.items = fresh
+	state.refresh_after_reroll()
+	Sound.play(&"synergy", player.global_position)
+	Fx.flash_ring(player.global_position + Vector2(0, -6), 50.0, Color(1.8, 1.6, 1.2))
+	for id in fresh:
+		Profile.discover(id)
